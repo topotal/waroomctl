@@ -13,7 +13,7 @@ import (
 // it, so there is no NAME and no single-item Get.
 var incidentDocumentTemplates = Resource{
 	Name:    "incidentdocumenttemplates",
-	Aliases: []string{"incidentdocumenttemplate", "idoc"},
+	Aliases: []string{"incidentdocumenttemplate", "incdoctmpl"},
 	List:    listIncidentDocumentTemplates,
 }
 

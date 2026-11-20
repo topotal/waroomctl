@@ -34,13 +34,13 @@ func listArchitectureContexts(ctx context.Context, c *waroom.Client, o GetOption
 	}
 	return printer.Table{
 		Headers: []string{"SERVICE", "LINES", "UPDATED"},
-		Rows:    [][]string{{ac.Service.Name, strconv.Itoa(countLines(ac.Blob)), updated}},
+		Rows:    [][]string{{ac.Service.Name, strconv.Itoa(architectureContextLines(ac.Blob)), updated}},
 		Raw:     ac,
 	}, nil
 }
 
-// countLines counts the lines of s, ignoring a trailing newline.
-func countLines(s string) int {
+// architectureContextLines counts the lines of s, ignoring a trailing newline.
+func architectureContextLines(s string) int {
 	s = strings.TrimSuffix(s, "\n")
 	if s == "" {
 		return 0

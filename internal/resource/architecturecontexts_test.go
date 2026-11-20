@@ -63,9 +63,9 @@ func TestArchitectureContextsHasNoGet(t *testing.T) {
 	assert.Nil(t, r.Get)
 }
 
-func TestCountLines(t *testing.T) {
+func TestArchitectureContextLines(t *testing.T) {
 	tests := map[string]int{"": 0, "\n": 0, "a": 1, "a\n": 1, "a\nb": 2, "a\n\nb\n": 3}
 	for in, want := range tests {
-		assert.Equal(t, want, countLines(in), "%q", in)
+		assert.Equal(t, want, architectureContextLines(in), "%q", in)
 	}
 }

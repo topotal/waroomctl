@@ -19,12 +19,14 @@ type getOptions struct {
 	perPage int
 }
 
-// resource describes one kind that `get` can show. get is nil when the API
-// has no single-item endpoint for the kind.
+// resource describes one kind and what each verb does with it. get is nil
+// when the API has no single-item endpoint for the kind, and create is nil
+// when waroomctl cannot create it.
 type resource struct {
 	aliases []string
 	list    func(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error)
 	get     func(ctx context.Context, c *waroom.Client, o getOptions, name string) (printer.Table, error)
+	create  func(ctx context.Context, c *waroom.Client, o createOptions, name string) (printer.Table, error)
 }
 
 var resources = map[string]resource{
@@ -40,6 +42,7 @@ var resources = map[string]resource{
 	"labels": {
 		aliases: []string{"label"},
 		list:    listLabels,
+		create:  createLabel,
 	},
 	"users": {
 		aliases: []string{"user"},

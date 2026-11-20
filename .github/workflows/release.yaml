@@ -1,0 +1,56 @@
+name: Release
+
+# Publishes a GitHub release with GoReleaser when a v* tag is pushed.
+# The private waroom-client-go module is fetched by download-modules.yaml, so
+# the release job only holds GITHUB_TOKEN (contents: write), not the App key.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  download:
+    uses: ./.github/workflows/download-modules.yaml
+    secrets: inherit
+
+  release:
+    needs: download
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # GoReleaser needs the full history and tags for the changelog.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: goproxy
+          path: ${{ runner.temp }}/goproxy
+
+      - name: Serve modules only from the downloaded cache
+        run: echo "GOPROXY=file://${RUNNER_TEMP}/goproxy" >> "$GITHUB_ENV"
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

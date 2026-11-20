@@ -1,0 +1,63 @@
+version: '3'
+
+env:
+  # waroom-client-go is private; fetch it directly instead of via the public proxy.
+  GOPRIVATE: github.com/topotal/*
+
+tasks:
+  build:
+    desc: "Build the project"
+    cmds:
+      - go build -v ./...
+
+  install:
+    desc: "Install waroomctl to $GOPATH/bin"
+    cmds:
+      - go install -v .
+
+  run:
+    desc: "Run waroomctl. Usage: task run -- get incidents"
+    cmds:
+      - go run . {{.CLI_ARGS}}
+
+  test:
+    desc: "Run unit tests"
+    cmds:
+      - go test -timeout=300s -cover {{.CLI_ARGS}} ./...
+
+  fmt:
+    desc: "Format code"
+    cmds:
+      - gofmt -s -w -e .
+
+  vet:
+    desc: "Run go vet"
+    cmds:
+      - go vet ./...
+
+  tidy:
+    desc: "Run go mod tidy against the pinned waroom-client-go (ignores go.work)"
+    env:
+      GOWORK: "off"
+    cmds:
+      - go mod tidy
+
+  ci:
+    desc: "Run the same checks as CI (gofmt, vet, build, test)"
+    cmds:
+      - test -z "$(gofmt -l .)" || (gofmt -l . && echo "Run task fmt" && exit 1)
+      - task: vet
+      - task: build
+      - task: test
+
+  release:check:
+    desc: "Validate .goreleaser.yaml"
+    cmds:
+      - goreleaser check
+
+  release:snapshot:
+    desc: "Build release artifacts locally into dist/ without publishing (ignores go.work)"
+    env:
+      GOWORK: "off"
+    cmds:
+      - goreleaser release --snapshot --clean

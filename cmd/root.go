@@ -22,26 +22,44 @@ THE SOFTWARE.
 package cmd
 
 import (
+	"context"
+	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
+	"github.com/topotal/waroom-client-go/waroom"
 )
 
+type globalOptions struct {
+	apiKey  string
+	baseURL string
+	output  string
+	debug   bool
+}
 
+var globals globalOptions
+
+// Set by GoReleaser via -ldflags.
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
 
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use:   "waroomctl",
-	Short: "A brief description of your application",
-	Long: `A longer description that spans multiple lines and likely contains
-examples and usage of using your application. For example:
+	Short: "waroomctl controls Waroom resources from the command line",
+	Long: `waroomctl is a kubectl-like CLI for the Waroom API.
 
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
-	// Uncomment the following line if your bare application
-	// has an action associated with it:
-	// Run: func(cmd *cobra.Command, args []string) { },
+The API key is read from --api-key or the WAROOM_API_KEY environment variable.
+
+Examples:
+  waroomctl get incidents
+  waroomctl get incident <uuid> -o yaml
+  waroomctl get labels --service my-service`,
+	SilenceUsage: true,
+	Version:      version,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -54,15 +72,29 @@ func Execute() {
 }
 
 func init() {
-	// Here you will define your flags and configuration settings.
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
+	baseURL := os.Getenv("WAROOM_BASE_URL")
+	if baseURL == "" {
+		baseURL = waroom.DefaultBaseURL
+	}
 
-	// rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.waroomctl.yaml)")
+	rootCmd.PersistentFlags().StringVar(&globals.apiKey, "api-key", "", "Waroom API key (default: $WAROOM_API_KEY)")
+	rootCmd.PersistentFlags().StringVar(&globals.baseURL, "base-url", baseURL, "Waroom API base URL ($WAROOM_BASE_URL)")
+	rootCmd.PersistentFlags().StringVarP(&globals.output, "output", "o", "table", "Output format: table|json|yaml")
+	rootCmd.PersistentFlags().BoolVar(&globals.debug, "debug", false, "Dump HTTP requests and responses to stderr")
 
-	// Cobra also supports local flags, which will only run
-	// when this action is called directly.
-	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	rootCmd.SetVersionTemplate(fmt.Sprintf("waroomctl %s (commit %s, built %s)\n", version, commit, date))
 }
 
-
+func newClient(ctx context.Context) (*waroom.Client, error) {
+	opts := []waroom.Option{
+		waroom.WithBaseURL(globals.baseURL),
+		waroom.WithUserAgent("waroomctl/" + version),
+	}
+	if globals.apiKey != "" {
+		opts = append(opts, waroom.WithAPIKey(globals.apiKey))
+	}
+	if globals.debug {
+		opts = append(opts, waroom.WithRequestDump(), waroom.WithResponseDump())
+	}
+	return waroom.NewClient(ctx, opts...)
+}

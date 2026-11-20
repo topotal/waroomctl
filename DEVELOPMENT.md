@@ -86,6 +86,7 @@ cannot, so prepare them once per Waroom environment and reuse them:
 | Resource | Why | How to prepare |
 | --- | --- | --- |
 | User | Users can only be added by invitation, which sends real emails and gives the admin role. | Use an existing user from `waroomctl get users`. Do not invite real addresses for testing. |
+| Service | The public API can create services but not delete them. | Create a `waroomctl-test-` service once and reuse it; `create service` with its name again checks the "already taken" error. |
 | Webhook configuration | The public API is read-only. | Create one for the test service in the Waroom UI. |
 | Notification Slack channel | Needs a Slack integration and a real channel, which a local Waroom usually does not have. | Skip the live check unless the environment has Slack connected. |
 

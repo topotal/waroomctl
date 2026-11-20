@@ -39,6 +39,7 @@ var resources = map[string]resource{
 	"services": {
 		aliases: []string{"service", "svc"},
 		list:    listServices,
+		create:  createService,
 	},
 	"labels": {
 		aliases: []string{"label"},

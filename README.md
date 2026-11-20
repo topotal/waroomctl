@@ -6,6 +6,7 @@ A kubectl-like CLI for the [Waroom](https://waroom.com/) API.
 waroomctl get incidents
 waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
+waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
 ```
 

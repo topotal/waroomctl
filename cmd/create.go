@@ -107,3 +107,15 @@ func createLabel(ctx context.Context, c *waroom.Client, o createOptions, name st
 		Raw:     l,
 	}, nil
 }
+
+func createService(ctx context.Context, c *waroom.Client, _ createOptions, name string) (printer.Table, error) {
+	s, err := c.Services.Create(ctx, waroom.CreateServiceReq{Name: name})
+	if err != nil {
+		return printer.Table{}, err
+	}
+	return printer.Table{
+		Headers: []string{"NAME"},
+		Rows:    [][]string{{s.Name}},
+		Raw:     s,
+	}, nil
+}

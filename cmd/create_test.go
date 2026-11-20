@@ -71,6 +71,39 @@ func TestCreateLabelValidation(t *testing.T) {
 	}
 }
 
+func TestCreateService(t *testing.T) {
+	var gotMethod, gotPath, gotBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		io.WriteString(w, `{"service": {"name": "example-service"}}`)
+	})
+
+	tbl, err := createService(context.Background(), c, createOptions{}, "example-service")
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodPost, gotMethod)
+	assert.Equal(t, "/api/v0/services", gotPath)
+	assert.JSONEq(t, `{"service": {"name": "example-service"}}`, gotBody)
+	assert.Equal(t, []string{"NAME"}, tbl.Headers)
+	assert.Equal(t, [][]string{{"example-service"}}, tbl.Rows)
+	assert.NotNil(t, tbl.Raw)
+}
+
+func TestCreateServiceAPIError(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		io.WriteString(w, `{"error": "Name has already been taken"}`)
+	})
+
+	_, err := createService(context.Background(), c, createOptions{}, "example-service")
+	assert.ErrorContains(t, err, "Name has already been taken")
+}
+
 func TestCreateCmdUnsupportedResource(t *testing.T) {
 	tests := []struct {
 		args    []string
@@ -93,6 +126,7 @@ func TestCreateCmdUnsupportedResource(t *testing.T) {
 func TestCreateResourceNames(t *testing.T) {
 	got := createResourceNames()
 	assert.Contains(t, got, "label")
+	assert.Contains(t, got, "service")
 	assert.NotContains(t, got, "incident")
 }
 

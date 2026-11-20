@@ -57,6 +57,7 @@ func (r Resource) Singular() string {
 
 var registry = []Resource{
 	actionItems,
+	incidentDocumentTemplates,
 	incidents,
 	labels,
 	notificationSlackChannels,

@@ -58,6 +58,7 @@ func (r Resource) Singular() string {
 
 var registry = []Resource{
 	actionItems,
+	architectureContexts,
 	incidentDescriptionTemplates,
 	incidentDocumentTemplates,
 	incidents,

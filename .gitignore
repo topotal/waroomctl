@@ -35,6 +35,7 @@ go.work.sum
 
 # GoReleaser
 dist/
+completions/
 
 # Local binaries (task build:bin)
 /bin/

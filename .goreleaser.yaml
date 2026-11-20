@@ -4,6 +4,10 @@ project_name: waroomctl
 
 dist: dist
 
+before:
+  hooks:
+    - ./scripts/completions.sh
+
 builds:
   - main: .
     binary: waroomctl
@@ -24,6 +28,20 @@ builds:
       - -X github.com/topotal/waroomctl/cmd.commit={{.ShortCommit}}
       - -X github.com/topotal/waroomctl/cmd.date={{.Date}}
 
+# Sign and notarize the darwin binaries with a Developer ID so Gatekeeper
+# allows them. Skipped when the signing secrets are not set (e.g. snapshots).
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+
 archives:
   - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
@@ -33,6 +51,25 @@ archives:
     files:
       - LICENSE
       - README.md
+      - completions/*
+
+homebrew_casks:
+  - name: waroomctl
+    description: kubectl-like CLI for the Waroom API
+    homepage: https://github.com/topotal/waroomctl
+    repository:
+      owner: topotal
+      name: homebrew-tap
+      branch: main
+      # A token scoped to homebrew-tap, minted from the waroom ecosystem App in release.yaml.
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Casks
+    # Do not update the tap for pre-release tags (e.g. v1.0.0-rc.1).
+    skip_upload: auto
+    completions:
+      bash: completions/waroomctl.bash
+      zsh: completions/waroomctl.zsh
+      fish: completions/waroomctl.fish
 
 checksum:
   name_template: checksums.txt

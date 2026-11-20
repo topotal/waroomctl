@@ -23,6 +23,7 @@ func TestPath(t *testing.T) {
 		{"override", map[string]string{EnvConfig: "/tmp/x.yaml", "XDG_CONFIG_HOME": "/xdg"}, "/tmp/x.yaml"},
 		{"xdg", map[string]string{"XDG_CONFIG_HOME": "/xdg"}, filepath.Join("/xdg", "waroomctl", "config.yaml")},
 		{"home", nil, filepath.Join(home, ".config", "waroomctl", "config.yaml")},
+		{"relative xdg is ignored", map[string]string{"XDG_CONFIG_HOME": "rel/xdg"}, filepath.Join(home, ".config", "waroomctl", "config.yaml")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

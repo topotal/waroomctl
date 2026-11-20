@@ -37,12 +37,13 @@ type Context struct {
 
 // Path returns the config file path: $WAROOMCTL_CONFIG, else
 // $XDG_CONFIG_HOME/waroomctl/config.yaml, else ~/.config/waroomctl/config.yaml.
+// A relative XDG_CONFIG_HOME is ignored, as the XDG Base Directory spec says.
 func Path(getenv func(string) string) (string, error) {
 	if p := getenv(EnvConfig); p != "" {
 		return p, nil
 	}
 	dir := getenv("XDG_CONFIG_HOME")
-	if dir == "" {
+	if !filepath.IsAbs(dir) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", fmt.Errorf("finding the config file: %w", err)

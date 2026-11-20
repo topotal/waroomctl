@@ -12,6 +12,7 @@ waroomctl is a kubectl-like CLI for the [Waroom](https://waroom.com/) API, built
 waroomctl get incidents
 waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
+waroomctl create label my-label --service my-service --color "#ff0000"
 ```
 
 Settings are resolved as flag > environment variable > current context > default:
@@ -93,7 +94,10 @@ Implications for work here:
   (`ResolveAPIKey`, which runs `api-key-command` only when a client is built) and builds the client.
 - `internal/config/` — config file load/save and validation.
 - `cmd/get.go` — `get RESOURCE [NAME]`. Resources are registered in the `resources` map with
-  aliases, a `list` func and an optional `get` func (nil when the API has no single-item endpoint).
+  aliases, a `list` func and optional `get` / `create` funcs (nil when unsupported).
+- `cmd/create.go` — `create RESOURCE NAME`. Per-resource flags live in `createOptions`, and each
+  resource's create func (e.g. `createLabel`) sits next to the verb rather than in `cmd/get.go`.
+  Completion and the error for unsupported resources list only resources with a `create` func.
 - `internal/printer/` — renders a `printer.Table` as `table`, `json` or `yaml`. `Table.Raw` holds the
   full API response, which json/yaml print; the table columns are only for `table` output. YAML goes
   through JSON so the API's json tags decide field names.
@@ -130,6 +134,16 @@ adding more to `cmd/get.go`. Verbs get settings and clients from `factory`, and 
    in `cmd/get.go` until then.
 2. Register it in `resources` with plural name and aliases.
 3. Use `optPage` for paging params and `formatTime` / `formatOptTime` for timestamps.
+
+### Adding a resource to `create`
+
+1. Write `createXxx(ctx, c, createOptions, name)` returning the created object as a
+   `printer.Table` (same columns as its `get`, `Raw` set to the response) — in
+   `internal/resource/<resource>.go` once that package exists, in `cmd/create.go` until then.
+2. Set `create` on its entry in `resources`; add any request flags to `createOptions`.
+3. Validate required flags in the create func before calling the API, with errors like
+   `--service is required for labels`.
+4. Tests go in `cmd/create_test.go`, using `newTestClient` (`cmd/helpers_test.go`) for a fake API.
 
 ## Development
 

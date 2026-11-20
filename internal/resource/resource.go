@@ -60,6 +60,7 @@ var registry = []Resource{
 	incidents,
 	labels,
 	postmortems,
+	postmortemTemplates,
 	runbooks,
 	services,
 	users,

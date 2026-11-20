@@ -68,7 +68,10 @@ Examples:
   waroomctl get incident <uuid> -o yaml
   waroomctl get labels --service my-service
   waroomctl create service my-service
-  waroomctl create label my-label --service my-service --color "#ff0000"`,
+  waroomctl create label my-label --service my-service --color "#ff0000"
+  waroomctl get actionitems --incident <incident-uuid>
+  waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
+  waroomctl delete actionitem <uuid> --incident <incident-uuid>`,
 	SilenceUsage: true,
 	Version:      version,
 }

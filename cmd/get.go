@@ -21,7 +21,8 @@ type getOptions struct {
 
 // resource describes one kind and what each verb does with it. get is nil
 // when the API has no single-item endpoint for the kind, and create is nil
-// when waroomctl cannot create it.
+// when waroomctl cannot create it. The first alias is the singular name,
+// shown by verbs that act on a single item (e.g. `create label`).
 type resource struct {
 	aliases []string
 	list    func(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error)

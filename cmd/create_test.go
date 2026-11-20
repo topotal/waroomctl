@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -91,6 +92,14 @@ func TestCreateCmdUnsupportedResource(t *testing.T) {
 
 func TestCreateResourceNames(t *testing.T) {
 	got := createResourceNames()
-	assert.Contains(t, got, "labels")
-	assert.NotContains(t, got, "incidents")
+	assert.Contains(t, got, "label")
+	assert.NotContains(t, got, "incident")
+}
+
+func TestResourcesHaveSingularAlias(t *testing.T) {
+	for name, r := range resources {
+		if assert.NotEmpty(t, r.aliases, name) {
+			assert.Equal(t, strings.TrimSuffix(name, "s"), r.aliases[0], "first alias of %s must be its singular name", name)
+		}
+	}
 }

@@ -17,12 +17,13 @@ type createOptions struct {
 	color   string
 }
 
-// createResourceNames lists the resources that support `create`.
+// createResourceNames lists the singular names of the resources that support
+// `create`, like `kubectl create deployment`.
 func createResourceNames() []string {
 	var names []string
-	for n, r := range resources {
+	for _, r := range resources {
 		if r.create != nil {
-			names = append(names, n)
+			names = append(names, r.aliases[0])
 		}
 	}
 	sort.Strings(names)

@@ -51,8 +51,14 @@ go work init . ../waroom-client-go
 ```shell
 task build                    # go build ./...
 task install                  # install to $GOPATH/bin
+task build:bin                # build ./bin/waroomctl in this checkout
 task run -- get incidents     # run the CLI from source
 ```
+
+To try a branch checked out in a worktree (e.g. under `.claude/worktrees/`), use
+`task build:bin` there and run `./bin/waroomctl`, so worktrees don't overwrite each other's
+binary in `$GOPATH/bin`. Tasks only use the checkout's own `go.work`; without one they build
+against the waroom-client-go version pinned in `go.mod`.
 
 ## Testing
 

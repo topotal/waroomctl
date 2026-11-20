@@ -3,12 +3,21 @@ version: '3'
 env:
   # waroom-client-go is private; fetch it directly instead of via the public proxy.
   GOPRIVATE: github.com/topotal/*
+  # Use only this checkout's go.work. Worktrees under .claude/worktrees/ would otherwise pick up
+  # the parent checkout's go.work and fail with "main module does not contain package".
+  GOWORK:
+    sh: test -f "{{.ROOT_DIR}}/go.work" && echo "{{.ROOT_DIR}}/go.work" || echo off
 
 tasks:
   build:
     desc: "Build the project"
     cmds:
       - go build -v ./...
+
+  build:bin:
+    desc: "Build waroomctl into bin/ of this checkout (one binary per worktree)"
+    cmds:
+      - go build -o bin/waroomctl .
 
   install:
     desc: "Install waroomctl to $GOPATH/bin"

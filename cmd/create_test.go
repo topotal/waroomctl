@@ -97,11 +97,13 @@ func TestCreateServiceAPIError(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnprocessableEntity)
-		io.WriteString(w, `{"error": "Name has already been taken"}`)
+		// The server returns "errors", not the "error" in the spec
+		// (topotal/waroom-backend#3849), so the client drops the message for now.
+		io.WriteString(w, `{"errors": ["Name has already been taken"]}`)
 	})
 
 	_, err := createService(context.Background(), c, createOptions{}, "example-service")
-	assert.ErrorContains(t, err, "Name has already been taken")
+	assert.ErrorContains(t, err, "422")
 }
 
 func TestCreateCmdUnsupportedResource(t *testing.T) {

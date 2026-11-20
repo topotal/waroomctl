@@ -13,7 +13,7 @@ import (
 // confused with postmortem templates (PostmortemTemplateService).
 var postmortemDefaultTemplates = Resource{
 	Name:    "postmortemdefaulttemplates",
-	Aliases: []string{"postmortemdefaulttemplate", "pmdt"},
+	Aliases: []string{"postmortemdefaulttemplate", "pmdefaulttmpl"},
 	List:    listPostmortemDefaultTemplates,
 }
 

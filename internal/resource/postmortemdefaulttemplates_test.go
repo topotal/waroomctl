@@ -51,7 +51,7 @@ func TestListPostmortemDefaultTemplatesAPIError(t *testing.T) {
 }
 
 func TestPostmortemDefaultTemplatesHasNoGet(t *testing.T) {
-	r, ok := Lookup("pmdt")
+	r, ok := Lookup("pmdefaulttmpl")
 	require.True(t, ok)
 	assert.Equal(t, "postmortemdefaulttemplates", r.Name)
 	assert.Nil(t, r.Get, "singleton: NAME is not supported")

@@ -63,6 +63,7 @@ var registry = []Resource{
 	incidents,
 	labels,
 	notificationSlackChannels,
+	postmortemDefaultTemplates,
 	postmortems,
 	postmortemTemplates,
 	runbooks,

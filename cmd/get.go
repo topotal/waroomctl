@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,6 +55,10 @@ var resources = map[string]resource{
 		aliases: []string{"postmortem", "pm"},
 		list:    listPostmortems,
 		get:     getPostmortem,
+	},
+	"runbookrules": {
+		aliases: []string{"runbookrule", "rbr"},
+		list:    listRunbookRules,
 	},
 }
 
@@ -122,7 +127,7 @@ func newGetCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&o.service, "service", "s", "", "Service name (required for labels)")
+	cmd.Flags().StringVarP(&o.service, "service", "s", "", "Service name (required for labels and runbookrules)")
 	cmd.Flags().IntVar(&o.page, "page", 0, "Page number")
 	cmd.Flags().IntVar(&o.perPage, "per-page", 0, "Number of items per page")
 	return cmd
@@ -242,6 +247,21 @@ func getRunbook(ctx context.Context, c *waroom.Client, _ getOptions, name string
 		Rows:    [][]string{{r.Namespace, formatOptTime(r.CreatedAt), formatOptTime(r.UpdatedAt)}},
 		Raw:     r,
 	}, nil
+}
+
+func listRunbookRules(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error) {
+	if o.service == "" {
+		return printer.Table{}, fmt.Errorf("--service is required for runbookrules")
+	}
+	items, err := c.RunbookRules.List(ctx, waroom.ListServiceRunbookRulesParams{Name: o.service, Page: optPage(o.page), PerPage: optPage(o.perPage)})
+	if err != nil {
+		return printer.Table{}, err
+	}
+	t := printer.Table{Headers: []string{"UUID", "PATTERN", "TARGET", "PRIORITY", "RUNBOOK", "CREATED"}, Raw: items}
+	for _, r := range items {
+		t.Rows = append(t.Rows, []string{r.UUID.String(), r.Pattern, string(r.Target), strconv.Itoa(r.Priority), r.RunbookNamespace, formatTime(r.CreatedAt)})
+	}
+	return t, nil
 }
 
 func listPostmortems(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error) {

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/topotal/waroom-client-go/waroom"
 )
 
@@ -15,8 +16,6 @@ func newTestClient(t *testing.T, handler http.HandlerFunc) *waroom.Client {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	c, err := waroom.NewClient(context.Background(), waroom.WithBaseURL(srv.URL), waroom.WithAPIKey("test"))
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
-	}
+	require.NoError(t, err)
 	return c
 }

@@ -2,13 +2,12 @@ package cmd
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
-	"reflect"
-	"slices"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const createdLabelJSON = `{"label": {
@@ -22,44 +21,28 @@ const createdLabelJSON = `{"label": {
 func TestCreateLabel(t *testing.T) {
 	for _, color := range []string{"ff0000", "#ff0000"} {
 		t.Run(color, func(t *testing.T) {
-			var gotMethod, gotPath string
-			var gotBody map[string]any
+			var gotMethod, gotPath, gotBody string
 			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 				gotMethod, gotPath = r.Method, r.URL.Path
 				b, _ := io.ReadAll(r.Body)
-				if err := json.Unmarshal(b, &gotBody); err != nil {
-					t.Errorf("request body %q: %v", b, err)
-				}
+				gotBody = string(b)
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusCreated)
 				io.WriteString(w, createdLabelJSON)
 			})
 
 			tbl, err := createLabel(context.Background(), c, createOptions{service: "example-service", color: color}, "example-label")
-			if err != nil {
-				t.Fatalf("createLabel: %v", err)
-			}
+			require.NoError(t, err)
 
-			if gotMethod != http.MethodPost || gotPath != "/api/v0/services/example-service/labels" {
-				t.Errorf("request = %s %s, want POST /api/v0/services/example-service/labels", gotMethod, gotPath)
-			}
-			wantBody := map[string]any{"label": map[string]any{"name": "example-label", "color": "ff0000"}}
-			if !reflect.DeepEqual(gotBody, wantBody) {
-				t.Errorf("request body = %v, want %v", gotBody, wantBody)
-			}
-			if want := []string{"UUID", "NAME", "COLOR", "CREATED"}; !reflect.DeepEqual(tbl.Headers, want) {
-				t.Errorf("headers = %v, want %v", tbl.Headers, want)
-			}
-			if len(tbl.Rows) != 1 {
-				t.Fatalf("rows = %v, want 1 row", tbl.Rows)
-			}
+			assert.Equal(t, http.MethodPost, gotMethod)
+			assert.Equal(t, "/api/v0/services/example-service/labels", gotPath)
+			assert.JSONEq(t, `{"label": {"name": "example-label", "color": "ff0000"}}`, gotBody)
+			assert.Equal(t, []string{"UUID", "NAME", "COLOR", "CREATED"}, tbl.Headers)
+			require.Len(t, tbl.Rows, 1)
 			row := tbl.Rows[0]
-			if row[0] != "00000000-0000-0000-0000-000000000001" || row[1] != "example-label" || row[2] != "#ff0000" || row[3] == "" {
-				t.Errorf("row = %v", row)
-			}
-			if tbl.Raw == nil {
-				t.Error("Raw is nil")
-			}
+			assert.Equal(t, []string{"00000000-0000-0000-0000-000000000001", "example-label", "#ff0000"}, row[:3])
+			assert.NotEmpty(t, row[3], "CREATED")
+			assert.NotNil(t, tbl.Raw)
 		})
 	}
 }
@@ -79,12 +62,10 @@ func TestCreateLabelValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+				assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
 			})
 			_, err := createLabel(context.Background(), c, tt.opts, "example-label")
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("err = %v, want it to contain %q", err, tt.wantErr)
-			}
+			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
 }
@@ -103,17 +84,13 @@ func TestCreateCmdUnsupportedResource(t *testing.T) {
 			cmd.SetArgs(tt.args)
 			cmd.SetOut(io.Discard)
 			cmd.SetErr(io.Discard)
-			err := cmd.Execute()
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("err = %v, want it to contain %q", err, tt.wantErr)
-			}
+			assert.ErrorContains(t, cmd.Execute(), tt.wantErr)
 		})
 	}
 }
 
 func TestCreateResourceNames(t *testing.T) {
 	got := createResourceNames()
-	if !slices.Contains(got, "labels") || slices.Contains(got, "incidents") {
-		t.Errorf("createResourceNames() = %v, want labels and not incidents", got)
-	}
+	assert.Contains(t, got, "labels")
+	assert.NotContains(t, got, "incidents")
 }

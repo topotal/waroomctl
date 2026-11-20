@@ -1,1 +1,57 @@
 # waroomctl
+
+A kubectl-like CLI for the [Waroom](https://waroom.com/) API.
+
+```sh
+waroomctl get incidents
+waroomctl get incident <uuid> -o yaml
+waroomctl get labels --service my-service
+```
+
+## Contexts
+
+Like kubeconfig contexts, a context bundles which Waroom to talk to (base URL), where to get the
+API key from and the default service for `-s/--service`.
+
+```sh
+waroomctl config set-context local --base-url http://localhost:3001 --api-key-env WAROOM_API_KEY_LOCAL --service my-service
+waroomctl config set-context prod --api-key-command "op read op://<vault>/<item>/api-key"
+waroomctl config use-context local
+waroomctl config set-context --current --service other-service
+waroomctl config get-contexts
+waroomctl config current-context
+waroomctl config view
+waroomctl config delete-context prod
+
+waroomctl get labels                  # uses the current context's service
+waroomctl get incidents --context prod
+```
+
+The config file is `~/.config/waroomctl/config.yaml` (`$XDG_CONFIG_HOME/waroomctl/config.yaml`
+when set; override with `WAROOMCTL_CONFIG`):
+
+```yaml
+current-context: local
+contexts:
+  - name: local
+    base-url: http://localhost:3001
+    api-key-env: WAROOM_API_KEY_LOCAL
+    service: my-service
+  - name: prod
+    api-key-command: op read op://<vault>/<item>/api-key
+```
+
+API keys are never stored in the file. Each context reads its key from an environment variable
+(`api-key-env`) or from the stdout of a shell command (`api-key-command`); a plain `api-key` field
+is rejected.
+
+Settings are resolved as flag > environment variable > current context > default:
+
+| Setting | Flag | Environment variable | Context field |
+| --- | --- | --- | --- |
+| Base URL | `--base-url` | `WAROOM_BASE_URL` | `base-url` |
+| API key | `--api-key` | `WAROOM_API_KEY` | `api-key-env` / `api-key-command` |
+| Service | `-s/--service` | | `service` |
+
+Note that `WAROOM_API_KEY` / `WAROOM_BASE_URL` override the context, so unset them when you
+switch between tenants with contexts.

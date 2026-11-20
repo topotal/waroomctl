@@ -14,8 +14,19 @@ waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
 ```
 
-The API key comes from `--api-key` or `WAROOM_API_KEY`; the base URL from `--base-url` or
-`WAROOM_BASE_URL` (default: `waroom.DefaultBaseURL`).
+Settings are resolved as flag > environment variable > current context > default:
+
+| Setting | Flag | Environment variable | Context field | Default |
+| --- | --- | --- | --- | --- |
+| Base URL | `--base-url` | `WAROOM_BASE_URL` | `base-url` | `waroom.DefaultBaseURL` |
+| API key | `--api-key` | `WAROOM_API_KEY` | `api-key-env` / `api-key-command` | none |
+| Service | `-s/--service` | | `service` | none |
+
+Contexts (kubectl-style, managed with `waroomctl config ...`) live in
+`~/.config/waroomctl/config.yaml` (`$XDG_CONFIG_HOME` is honored; override with
+`WAROOMCTL_CONFIG`). `--context NAME` picks one for a single command. The config file never holds
+an API key: a context names an environment variable (`api-key-env`) or a command whose stdout is
+the key (`api-key-command`), and a plain `api-key` field is rejected on load.
 
 ## Command design: follow kubectl
 
@@ -74,8 +85,13 @@ Implications for work here:
 ## Layout
 
 - `main.go` — calls `cmd.Execute()`.
-- `cmd/root.go` — root command, global flags (`--api-key`, `--base-url`, `-o/--output`, `--debug`),
-  version info injected by GoReleaser via `-ldflags`, and `newClient`.
+- `cmd/root.go` — root command, global flags (`--api-key`, `--base-url`, `--context`,
+  `-o/--output`, `--debug`) bound to the shared `clientutil.Factory`, and version info injected by
+  GoReleaser via `-ldflags`.
+- `cmd/config/` — `config set-context|use-context|get-contexts|current-context|view|delete-context`.
+- `internal/clientutil/` — `Factory`: resolves settings (`Settings`), the API key
+  (`ResolveAPIKey`, which runs `api-key-command` only when a client is built) and builds the client.
+- `internal/config/` — config file load/save and validation.
 - `cmd/get.go` — `get RESOURCE [NAME]`. Resources are registered in the `resources` map with
   aliases, a `list` func and an optional `get` func (nil when the API has no single-item endpoint).
 - `internal/printer/` — renders a `printer.Table` as `table`, `json` or `yaml`. `Table.Raw` holds the
@@ -102,9 +118,10 @@ one deliberate difference: resource logic lives per resource, not per verb.
   create / delete funcs). Verbs look resources up through the registry and never switch on
   resource names.
 
-The current code predates this split (the registry and every resource's funcs are in
-`cmd/get.go`, `newClient` is in `cmd/root.go`). Move toward the layout above when touching that
-code, e.g. when adding a new verb or contexts, rather than adding more to `cmd/get.go`.
+The resource registry predates this split (it and every resource's funcs are in `cmd/get.go`).
+Move toward the layout above when touching that code, e.g. when adding a new verb, rather than
+adding more to `cmd/get.go`. Verbs get settings and clients from `factory`, and default
+`-s/--service` to `Settings.Service` when the flag is empty.
 
 ### Adding a resource to `get`
 

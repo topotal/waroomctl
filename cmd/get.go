@@ -100,8 +100,15 @@ func newGetCmd() *cobra.Command {
 				return fmt.Errorf("unknown resource %q (available: %s)", args[0], strings.Join(resourceNames(), ", "))
 			}
 
+			s, err := factory.Settings()
+			if err != nil {
+				return err
+			}
+			if o.service == "" {
+				o.service = s.Service
+			}
 			ctx := cmd.Context()
-			c, err := newClient(ctx)
+			c, err := factory.Client(ctx, s)
 			if err != nil {
 				return err
 			}
@@ -122,7 +129,7 @@ func newGetCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&o.service, "service", "s", "", "Service name (required for labels)")
+	cmd.Flags().StringVarP(&o.service, "service", "s", "", "Service name (required for labels; default: the context's service)")
 	cmd.Flags().IntVar(&o.page, "page", 0, "Page number")
 	cmd.Flags().IntVar(&o.perPage, "per-page", 0, "Number of items per page")
 	return cmd
@@ -195,7 +202,7 @@ func listServices(ctx context.Context, c *waroom.Client, _ getOptions) (printer.
 
 func listLabels(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error) {
 	if o.service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for labels")
+		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
 	}
 	items, err := c.Labels.List(ctx, waroom.ListServiceLabelsParams{Name: o.service, Page: optPage(o.page), PerPage: optPage(o.perPage)})
 	if err != nil {

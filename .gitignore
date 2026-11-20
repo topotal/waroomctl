@@ -35,3 +35,6 @@ go.work.sum
 
 # GoReleaser
 dist/
+
+# Claude Code worktrees (implement-candidate skill)
+.claude/worktrees/

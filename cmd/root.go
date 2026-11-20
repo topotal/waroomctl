@@ -22,22 +22,23 @@ THE SOFTWARE.
 package cmd
 
 import (
-	"context"
 	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
 	"github.com/topotal/waroom-client-go/waroom"
+	configcmd "github.com/topotal/waroomctl/cmd/config"
+	"github.com/topotal/waroomctl/internal/clientutil"
 )
 
 type globalOptions struct {
-	apiKey  string
-	baseURL string
-	output  string
-	debug   bool
+	output string
 }
 
 var globals globalOptions
+
+// factory holds the connection flags and resolves settings for every verb.
+var factory = &clientutil.Factory{}
 
 // Set by GoReleaser via -ldflags.
 var (
@@ -52,7 +53,15 @@ var rootCmd = &cobra.Command{
 	Short: "waroomctl controls Waroom resources from the command line",
 	Long: `waroomctl is a kubectl-like CLI for the Waroom API.
 
-The API key is read from --api-key or the WAROOM_API_KEY environment variable.
+Connection settings are resolved as flag > environment variable > current
+context > default:
+
+  base URL  --base-url, $WAROOM_BASE_URL, context base-url
+  API key   --api-key, $WAROOM_API_KEY, context api-key-env / api-key-command
+  service   -s/--service, context service
+
+Contexts live in ~/.config/waroomctl/config.yaml ($WAROOMCTL_CONFIG) and are
+managed with "waroomctl config".
 
 Examples:
   waroomctl get incidents
@@ -72,29 +81,16 @@ func Execute() {
 }
 
 func init() {
-	baseURL := os.Getenv("WAROOM_BASE_URL")
-	if baseURL == "" {
-		baseURL = waroom.DefaultBaseURL
-	}
+	factory.UserAgent = "waroomctl/" + version
 
-	rootCmd.PersistentFlags().StringVar(&globals.apiKey, "api-key", "", "Waroom API key (default: $WAROOM_API_KEY)")
-	rootCmd.PersistentFlags().StringVar(&globals.baseURL, "base-url", baseURL, "Waroom API base URL ($WAROOM_BASE_URL)")
+	rootCmd.PersistentFlags().StringVar(&factory.APIKey, "api-key", "", "Waroom API key (default: $"+clientutil.EnvAPIKey+" or the context's API key)")
+	rootCmd.PersistentFlags().StringVar(&factory.BaseURL, "base-url", "", "Waroom API base URL (default: $"+clientutil.EnvBaseURL+", the context's base URL or "+waroom.DefaultBaseURL+")")
+	rootCmd.PersistentFlags().StringVar(&factory.Context, "context", "", "Name of the context to use (default: current-context)")
 	rootCmd.PersistentFlags().StringVarP(&globals.output, "output", "o", "table", "Output format: table|json|yaml")
-	rootCmd.PersistentFlags().BoolVar(&globals.debug, "debug", false, "Dump HTTP requests and responses to stderr")
+	rootCmd.PersistentFlags().BoolVar(&factory.Debug, "debug", false, "Dump HTTP requests and responses to stderr")
+	_ = rootCmd.RegisterFlagCompletionFunc("context", configcmd.CompleteContextNames(factory))
+
+	rootCmd.AddCommand(configcmd.NewCmd(factory))
 
 	rootCmd.SetVersionTemplate(fmt.Sprintf("waroomctl %s (commit %s, built %s)\n", version, commit, date))
-}
-
-func newClient(ctx context.Context) (*waroom.Client, error) {
-	opts := []waroom.Option{
-		waroom.WithBaseURL(globals.baseURL),
-		waroom.WithUserAgent("waroomctl/" + version),
-	}
-	if globals.apiKey != "" {
-		opts = append(opts, waroom.WithAPIKey(globals.apiKey))
-	}
-	if globals.debug {
-		opts = append(opts, waroom.WithRequestDump(), waroom.WithResponseDump())
-	}
-	return waroom.NewClient(ctx, opts...)
 }

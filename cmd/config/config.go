@@ -26,6 +26,7 @@ from instead: an environment variable (api-key-env) or a command whose stdout
 is the key (api-key-command).`,
 	}
 	cmd.AddCommand(
+		newInitCmd(f),
 		newSetContextCmd(f),
 		newUseContextCmd(f),
 		newGetContextsCmd(f),
@@ -57,6 +58,44 @@ func completeFirstArgContextName(f *clientutil.Factory) func(*cobra.Command, []s
 		}
 		return complete(cmd, args, toComplete)
 	}
+}
+
+func newInitCmd(f *clientutil.Factory) *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "init [--force]",
+		Short: "Write a starter config file",
+		Long: `Write a starter config file with a "default" context that reads the API key
+from $WAROOM_API_KEY. Edit it by hand or with "waroomctl config set-context".
+
+Context fields:
+  base-url         Waroom API base URL (scheme and host only)
+  api-key-env      Environment variable to read the API key from
+  api-key-command  Shell command whose stdout is the API key (exclusive with api-key-env)
+  service          Default for -s/--service
+
+"waroomctl config" commands rewrite the whole file, so comments in it are not kept.
+An existing config file is left untouched unless --force is given.`,
+		Example: `  # Write the starter config file
+  waroomctl config init
+
+  # Write it to another path
+  WAROOMCTL_CONFIG=./config.yaml waroomctl config init`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			path, err := f.ConfigPath()
+			if err != nil {
+				return err
+			}
+			if err := configfile.WriteTemplate(path, force); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s.\n", path)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "Overwrite an existing config file")
+	return cmd
 }
 
 type setContextOptions struct {

@@ -35,6 +35,15 @@ type Context struct {
 	APIKey string `json:"api-key,omitempty"`
 }
 
+// Template returns the starter config written by "waroomctl config init". It
+// has no comments because Save rewrites the whole file, like kubectl does.
+func Template() *Config {
+	return &Config{
+		CurrentContext: "default",
+		Contexts:       []Context{{Name: "default", APIKeyEnv: "WAROOM_API_KEY"}},
+	}
+}
+
 // Path returns the config file path: $WAROOMCTL_CONFIG, else
 // $XDG_CONFIG_HOME/waroomctl/config.yaml, else ~/.config/waroomctl/config.yaml.
 // A relative XDG_CONFIG_HOME is ignored, as the XDG Base Directory spec says.
@@ -85,6 +94,34 @@ func (c *Config) Save(path string) error {
 		return err
 	}
 	return os.WriteFile(path, b, 0o600)
+}
+
+// WriteTemplate writes Template to path, readable by the owner only. It fails
+// if the file already exists unless force is set.
+func WriteTemplate(path string, force bool) error {
+	b, err := yaml.Marshal(Template())
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	flag := os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	if force {
+		flag = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	}
+	file, err := os.OpenFile(path, flag, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("%s already exists (use --force to overwrite)", path)
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(b); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 // Validate checks every context.

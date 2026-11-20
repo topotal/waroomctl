@@ -126,6 +126,24 @@ func TestSetContextRejects(t *testing.T) {
 	}
 }
 
+func TestInit(t *testing.T) {
+	h := newHarness(t)
+
+	out := h.mustRun("init")
+	assert.Equal(t, "Wrote "+h.path+".\n", out)
+	c := h.load()
+	assert.Equal(t, "default", c.CurrentContext)
+	assert.Equal(t, []configfile.Context{{Name: "default", APIKeyEnv: "WAROOM_API_KEY"}}, c.Contexts)
+
+	h.mustRun("set-context", "local")
+	_, _, err := h.run("init")
+	assert.ErrorContains(t, err, "already exists")
+	assert.NotNil(t, h.load().Context("local"), "init overwrote the config without --force")
+
+	h.mustRun("init", "--force")
+	assert.Nil(t, h.load().Context("local"), "init --force kept the old config")
+}
+
 func TestCompleteContextNames(t *testing.T) {
 	h := newHarness(t)
 	h.mustRun("set-context", "b")

@@ -93,7 +93,7 @@ Implications for work here:
 - `cmd/root.go` — root command, global flags (`--api-key`, `--base-url`, `--context`,
   `-o/--output`, `--debug`) bound to the shared `clientutil.Factory`, and version info injected by
   GoReleaser via `-ldflags`.
-- `cmd/config/` — `config set-context|use-context|get-contexts|current-context|view|delete-context`.
+- `cmd/config/` — `config init|set-context|use-context|get-contexts|current-context|view|delete-context`.
 - `internal/clientutil/` — `Factory`: resolves settings (`Settings`), the API key
   (`ResolveAPIKey`, which runs `api-key-command` only when a client is built) and builds the client.
 - `internal/config/` — config file load/save and validation.

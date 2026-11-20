@@ -14,6 +14,27 @@ waroomctl create label my-label --service my-service --color "#ff0000"
 Like kubeconfig contexts, a context bundles which Waroom to talk to (base URL), where to get the
 API key from and the default service for `-s/--service`.
 
+To get started, write a starter config file and point it at your Waroom:
+
+```sh
+waroomctl config init                 # writes a "default" context reading $WAROOM_API_KEY
+waroomctl config set-context --current --service my-service
+export WAROOM_API_KEY=<your-api-key>
+waroomctl get incidents
+```
+
+`config init` refuses to overwrite an existing config file; pass `--force` to start over. The
+starter file is:
+
+```yaml
+contexts:
+- api-key-env: WAROOM_API_KEY
+  name: default
+current-context: default
+```
+
+Manage more contexts with the other `config` subcommands:
+
 ```sh
 waroomctl config set-context local --base-url http://localhost:3001 --api-key-env WAROOM_API_KEY_LOCAL --service my-service
 waroomctl config set-context prod --api-key-command "op read op://<vault>/<item>/api-key"
@@ -42,9 +63,21 @@ contexts:
     api-key-command: op read op://<vault>/<item>/api-key
 ```
 
+| Field | Description |
+| --- | --- |
+| `current-context` | Context used when `--context` is not given. |
+| `contexts[].name` | Context name, unique within the file. |
+| `contexts[].base-url` | Waroom API base URL, scheme and host only (the client adds `/api/v0`). Omit for the default. |
+| `contexts[].api-key-env` | Environment variable to read the API key from. |
+| `contexts[].api-key-command` | Shell command whose stdout is the API key, e.g. a password manager CLI. Exclusive with `api-key-env`. |
+| `contexts[].service` | Default for `-s/--service`. |
+
 API keys are never stored in the file. Each context reads its key from an environment variable
 (`api-key-env`) or from the stdout of a shell command (`api-key-command`); a plain `api-key` field
-is rejected.
+is rejected. `api-key-command` runs only when a command calls the API.
+
+You can edit the file by hand, but like `kubectl config`, the `waroomctl config` commands rewrite
+the whole file: comments are dropped and keys are sorted.
 
 Settings are resolved as flag > environment variable > current context > default:
 

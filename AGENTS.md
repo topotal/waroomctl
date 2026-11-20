@@ -175,6 +175,7 @@ Tasks are defined in `Taskfile.yaml` ([Task](https://taskfile.dev/)):
 | Command | What it does |
 | --- | --- |
 | `task build` | `go build ./...` |
+| `task build:bin` | Build `./bin/waroomctl` in this checkout (use in worktrees instead of `task install`) |
 | `task test` | `go test -cover ./...` |
 | `task fmt` / `task vet` | `gofmt -s -w` / `go vet` |
 | `task ci` | Same checks as CI (gofmt, vet, build, test). Run before finishing a change. |

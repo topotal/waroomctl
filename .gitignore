@@ -36,5 +36,8 @@ go.work.sum
 # GoReleaser
 dist/
 
+# Local binaries (task build:bin)
+/bin/
+
 # Claude Code worktrees (implement-candidate skill)
 .claude/worktrees/

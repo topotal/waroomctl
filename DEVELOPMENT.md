@@ -1,0 +1,108 @@
+# Developing waroomctl
+
+This document describes how to build, test, and develop waroomctl.
+For usage, see the [README](README.md). Command design and code layout rules are in
+[AGENTS.md](AGENTS.md).
+
+## Requirements
+
+- [Go](https://golang.org/doc/install) (version in `go.mod`)
+- [Task](https://taskfile.dev/)
+- Access to the private [`waroom-client-go`](https://github.com/topotal/waroom-client-go) repository
+
+## Dependency on `waroom-client-go`
+
+waroomctl calls the Waroom API through `waroom-client-go`, pinned to a tagged version in `go.mod`.
+It is private, so Go fetches it directly from GitHub with your git credentials
+(`GOPRIVATE=github.com/topotal/*`, set in `Taskfile.yaml`). To update the pinned version:
+
+```shell
+GOWORK=off go get github.com/topotal/waroom-client-go@<version>
+task tidy
+```
+
+> [!TIP]
+> Go fetches the module over HTTPS even if your clones use SSH. If `go get` hangs, the git
+> credential helper is usually waiting on the macOS keychain. Either let `gh` handle GitHub
+> credentials (`gh auth setup-git`) or rewrite the URL to SSH:
+> `git config --global url."ssh://git@github.com/topotal/".insteadOf https://github.com/topotal/`
+
+## Using a Local `waroom-client-go`
+
+To develop against unreleased changes in `waroom-client-go`, clone it next to this repository and
+create a [Go workspace](https://go.dev/doc/tutorial/workspaces):
+
+```text
+.
+├── waroomctl
+└── waroom-client-go
+```
+
+```shell
+go work init . ../waroom-client-go
+```
+
+- `go.work` and `go.work.sum` are listed in `.gitignore`. They must not be committed.
+- Before opening a pull request, release the change in `waroom-client-go` and bump the pinned
+  version in `go.mod`. CI builds against the version in `go.mod`, not your local checkout.
+
+## Building and Running
+
+```shell
+task build                    # go build ./...
+task install                  # install to $GOPATH/bin
+task run -- get incidents     # run the CLI from source
+```
+
+## Testing
+
+```shell
+task test   # unit tests (fake API server, no Waroom needed)
+task ci     # same checks as CI: gofmt, vet, build, test
+```
+
+### Checking against a running Waroom
+
+Unit tests do not talk to Waroom. To check a command against a real one (usually a local Waroom),
+set the connection explicitly so you do not hit the default endpoint by accident:
+
+```shell
+export WAROOM_BASE_URL=http://localhost:3001   # host only; the client adds /api/v0
+export WAROOM_API_KEY=<your-api-key>
+task run -- get users --per-page 1
+```
+
+> [!WARNING]
+> State-changing commands (`create`, `delete`, `edit`) change real data in the target
+> organization. Name test objects with a `waroomctl-test-` prefix and clean them up afterwards.
+
+There is no automated E2E suite yet.
+
+### Test data that cannot be cleaned up or set up through the API
+
+Most resources can be created and deleted by waroomctl itself during a check. The following
+cannot, so prepare them once per Waroom environment and reuse them:
+
+| Resource | Why | How to prepare |
+| --- | --- | --- |
+| User | Users can only be added by invitation, which sends real emails and gives the admin role. | Use an existing user from `waroomctl get users`. Do not invite real addresses for testing. |
+| Webhook configuration | The public API is read-only. | Create one for the test service in the Waroom UI. |
+| Notification Slack channel | Needs a Slack integration and a real channel, which a local Waroom usually does not have. | Skip the live check unless the environment has Slack connected. |
+
+## Release
+
+Pushing a `v*` tag publishes a GitHub release with GoReleaser (`.goreleaser.yaml`).
+To check the configuration locally:
+
+```shell
+task release:check      # validate .goreleaser.yaml
+task release:snapshot   # build artifacts into dist/ without publishing
+```
+
+## Other Tasks
+
+```shell
+task fmt   # gofmt -s -w
+task vet   # go vet
+task --list
+```

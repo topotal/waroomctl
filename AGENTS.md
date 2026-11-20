@@ -151,6 +151,10 @@ adding more to `cmd/get.go`. Verbs get settings and clients from `factory`, and 
 
 ## Development
 
+The human-facing developer guide is [DEVELOPMENT.md](DEVELOPMENT.md). It lists the test data that
+cannot be set up or cleaned up through the API (users, webhook configurations, Slack channels);
+read it before a live check against Waroom.
+
 Tasks are defined in `Taskfile.yaml` ([Task](https://taskfile.dev/)):
 
 | Command | What it does |

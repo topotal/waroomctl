@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/topotal/waroomctl/internal/clientutil"
 	configfile "github.com/topotal/waroomctl/internal/config"
 )
@@ -48,81 +50,58 @@ func (h *harness) run(args ...string) (string, string, error) {
 func (h *harness) mustRun(args ...string) string {
 	h.t.Helper()
 	out, _, err := h.run(args...)
-	if err != nil {
-		h.t.Fatalf("config %s: %v", strings.Join(args, " "), err)
-	}
+	require.NoError(h.t, err, "config %s", strings.Join(args, " "))
 	return out
 }
 
 func (h *harness) load() *configfile.Config {
 	h.t.Helper()
 	c, err := configfile.Load(h.path)
-	if err != nil {
-		h.t.Fatal(err)
-	}
+	require.NoError(h.t, err)
 	return c
 }
 
 func TestContextLifecycle(t *testing.T) {
 	h := newHarness(t)
 
-	if out := h.mustRun("set-context", "local", "--base-url", "http://localhost:3001", "--service", "svc-a", "--api-key-env", "KEY_LOCAL"); out != "Context \"local\" created.\n" {
-		t.Errorf("set-context output = %q", out)
-	}
+	out := h.mustRun("set-context", "local", "--base-url", "http://localhost:3001", "--service", "svc-a", "--api-key-env", "KEY_LOCAL")
+	assert.Equal(t, "Context \"local\" created.\n", out, "set-context output")
 	h.mustRun("set-context", "prod", "--api-key-command", "op read op://vault/item/api-key")
 
-	if _, _, err := h.run("current-context"); err == nil {
-		t.Error("current-context without current-context set: want error")
-	}
-	if _, _, err := h.run("use-context", "nope"); err == nil {
-		t.Error("use-context nope: want error")
-	}
+	_, _, err := h.run("current-context")
+	assert.Error(t, err, "current-context without current-context set")
+	_, _, err = h.run("use-context", "nope")
+	assert.Error(t, err, "use-context nope")
 	h.mustRun("use-context", "local")
-	if out := h.mustRun("current-context"); out != "local\n" {
-		t.Errorf("current-context = %q, want local", out)
-	}
+	assert.Equal(t, "local\n", h.mustRun("current-context"))
 
 	// --current merges into the existing context, and switching the key
 	// source clears the other one.
-	if out := h.mustRun("set-context", "--current", "--service", "svc-b", "--api-key-command", "get-key"); out != "Context \"local\" modified.\n" {
-		t.Errorf("set-context --current output = %q", out)
-	}
-	got := *h.load().Context("local")
+	out = h.mustRun("set-context", "--current", "--service", "svc-b", "--api-key-command", "get-key")
+	assert.Equal(t, "Context \"local\" modified.\n", out, "set-context --current output")
 	want := configfile.Context{Name: "local", BaseURL: "http://localhost:3001", Service: "svc-b", APIKeyCommand: "get-key"}
-	if got != want {
-		t.Errorf("context = %+v, want %+v", got, want)
-	}
+	assert.Equal(t, want, *h.load().Context("local"))
 
-	out := h.mustRun("get-contexts")
+	out = h.mustRun("get-contexts")
 	for _, s := range []string{"CURRENT", "*   ", "local", "svc-b", "command", "prod"} {
-		if !strings.Contains(out, s) {
-			t.Errorf("get-contexts output missing %q:\n%s", s, out)
-		}
+		assert.Contains(t, out, s, "get-contexts output")
 	}
 
 	out = h.mustRun("view", "--minify")
-	if !strings.Contains(out, "name: local") || strings.Contains(out, "prod") {
-		t.Errorf("view --minify:\n%s", out)
-	}
+	assert.Contains(t, out, "name: local", "view --minify")
+	assert.NotContains(t, out, "prod", "view --minify")
 	out = h.mustRun("view", "-o", "json")
-	if !strings.Contains(out, `"current-context": "local"`) {
-		t.Errorf("view -o json:\n%s", out)
-	}
+	assert.Contains(t, out, `"current-context": "local"`, "view -o json")
 
 	_, stderr, err := h.run("delete-context", "local")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(stderr, "removed your active context") {
-		t.Errorf("delete-context stderr = %q", stderr)
-	}
+	require.NoError(t, err)
+	assert.Contains(t, stderr, "removed your active context", "delete-context stderr")
 	c := h.load()
-	if c.CurrentContext != "" || c.Context("local") != nil || c.Context("prod") == nil {
-		t.Errorf("after delete-context: %+v", c)
-	}
-	if _, _, err := h.run("delete-context", "local"); err == nil {
-		t.Error("delete-context twice: want error")
-	}
+	assert.Empty(t, c.CurrentContext, "after delete-context")
+	assert.Nil(t, c.Context("local"), "after delete-context")
+	assert.NotNil(t, c.Context("prod"), "after delete-context")
+	_, _, err = h.run("delete-context", "local")
+	assert.Error(t, err, "delete-context twice")
 }
 
 func TestSetContextRejects(t *testing.T) {
@@ -141,12 +120,8 @@ func TestSetContextRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
 			_, _, err := h.run(tt.args...)
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("error = %v, want containing %q", err, tt.wantErr)
-			}
-			if len(h.load().Contexts) != 0 {
-				t.Error("config was written despite the error")
-			}
+			assert.ErrorContains(t, err, tt.wantErr)
+			assert.Empty(t, h.load().Contexts, "config was written despite the error")
 		})
 	}
 }
@@ -156,7 +131,5 @@ func TestCompleteContextNames(t *testing.T) {
 	h.mustRun("set-context", "b")
 	h.mustRun("set-context", "a")
 	got, _ := CompleteContextNames(h.f)(nil, nil, "")
-	if strings.Join(got, ",") != "b,a" {
-		t.Errorf("completion = %v, want [b a]", got)
-	}
+	assert.Equal(t, []string{"b", "a"}, got)
 }

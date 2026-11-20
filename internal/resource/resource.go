@@ -32,8 +32,8 @@ type GetOptions struct {
 type CreateFunc func(ctx context.Context, c *waroom.Client, name string) (printer.Table, error)
 
 // Resource describes one kind and what each verb does with it. Get, Create and
-// Delete are nil when waroomctl cannot do that with the kind (e.g. the API has
-// no single-item endpoint).
+// Delete are nil when waroomctl cannot do that with the kind; Get may scan List
+// when the API has no single-item endpoint.
 type Resource struct {
 	// Name is the plural canonical name.
 	Name string
@@ -62,6 +62,7 @@ var registry = []Resource{
 	postmortems,
 	postmortemTemplates,
 	runbooks,
+	runbookRules,
 	services,
 	users,
 }

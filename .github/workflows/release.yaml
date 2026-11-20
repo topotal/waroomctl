@@ -1,8 +1,14 @@
 name: Release
 
-# Publishes a GitHub release with GoReleaser when a v* tag is pushed.
-# The private waroom-client-go module is fetched by download-modules.yaml, so
-# the release job only holds GITHUB_TOKEN (contents: write), not the App key.
+# Publishes a GitHub release with GoReleaser when a v* tag is pushed, and
+# updates the cask in topotal/homebrew-tap.
+# The private waroom-client-go module is fetched by download-modules.yaml.
+#
+# Exception to "no App credentials in jobs that run repository code": the
+# release job mints an App token scoped to homebrew-tap (contents: write) so
+# GoReleaser can push the cask. v* tags are restricted by a ruleset. If more
+# CLIs share the tap, move the push to a separate job that builds nothing
+# (homebrew_casks.skip_upload) so a release job cannot touch other casks.
 
 on:
   push:
@@ -48,9 +54,19 @@ jobs:
       - name: Serve modules only from the downloaded cache
         run: echo "GOPROXY=file://${RUNNER_TEMP}/goproxy" >> "$GITHUB_ENV"
 
+      - id: tap-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WAROOM_ECOSYSTEM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WAROOM_ECOSYSTEM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ steps.tap-token.outputs.token }}

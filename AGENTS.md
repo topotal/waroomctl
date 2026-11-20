@@ -67,7 +67,8 @@ Implications for work here:
     the module cache as the `goproxy` artifact.
   - `test.yaml` and `release.yaml` download that artifact and set `GOPROXY=file://...`, so the jobs
     that build PR code never hold the App key. Keep this split when editing workflows: do not give
-    the App token to a job that runs repository code.
+    the App token to a job that runs repository code. The one exception is the release job's
+    token for the Homebrew tap (see [Release](#release)).
   - Fork PRs cannot use the App secrets, so the test job is skipped for them.
   - Once waroom-client-go becomes public, `download-modules.yaml` can be dropped.
 
@@ -132,6 +133,20 @@ Tasks are defined in `Taskfile.yaml` ([Task](https://taskfile.dev/)):
 
 Pushing a `v*` tag runs `release.yaml`, which publishes a GitHub release with GoReleaser
 (`.goreleaser.yaml`: linux/darwin/windows × amd64/arm64).
+
+GoReleaser also updates `Casks/waroomctl.rb` in
+[topotal/homebrew-tap](https://github.com/topotal/homebrew-tap), the org-wide tap
+(`brew install topotal/tap/waroomctl`). Pre-release tags skip the tap (`skip_upload: auto`).
+
+- **Completions**: `scripts/completions.sh` runs as a GoReleaser before hook, writes
+  `completions/waroomctl.{bash,zsh,fish}` (gitignored), and the archives and cask include them.
+- **Gatekeeper**: the binary is not signed, so the cask's postflight removes the quarantine
+  attribute with `xattr`. Replace this with GoReleaser `notarize` once we sign with a Developer ID.
+- **Tap token**: the release job mints an ecosystem App token scoped to `homebrew-tap`
+  (`contents: write`) and passes it as `HOMEBREW_TAP_GITHUB_TOKEN`. This is an exception to the
+  "no App credentials in jobs that run repository code" rule, accepted because waroomctl is the
+  only CLI in the tap and `v*` tags are restricted by a ruleset. If other CLIs join the tap, move
+  the push to a separate job that builds nothing (`homebrew_casks.skip_upload`).
 
 ## Conventions
 

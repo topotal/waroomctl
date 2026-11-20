@@ -92,8 +92,14 @@ cannot, so prepare them once per Waroom environment and reuse them:
 
 ## Release
 
-Pushing a `v*` tag publishes a GitHub release with GoReleaser (`.goreleaser.yaml`).
-To check the configuration locally:
+Releases are automated by [tagpr](https://github.com/Songmu/tagpr) (`.github/workflows/release.yaml`):
+every push to `main` opens or updates a release pull request (`tagpr` label) that bumps the version
+and adds the entry to `CHANGELOG.md`, generated from the merged pull requests and grouped by the
+labels in `.github/release.yml`. Merging it tags `main`, and GoReleaser publishes the GitHub release
+(`.goreleaser.yaml`). The next version is a patch bump unless the release pull request has the
+`tagpr:minor` or `tagpr:major` label. Do not push tags or edit `CHANGELOG.md` by hand.
+
+To check the GoReleaser configuration locally:
 
 ```shell
 task release:check      # validate .goreleaser.yaml

@@ -82,7 +82,7 @@ Implications for work here:
   - `.github/workflows/download-modules.yaml` mints an App token with `contents: read` on
     waroom-client-go only, runs `go mod download` without executing any repository code, and uploads
     the module cache as the `goproxy` artifact.
-  - `test.yaml` and `release.yaml` download that artifact and set `GOPROXY=file://...`, so the jobs
+  - `test.yaml` and the release job in `release.yaml` download that artifact and set `GOPROXY=file://...`, so the jobs
     that build PR code never hold the App key. Keep this split when editing workflows: do not give
     the App token to a job that runs repository code.
   - Fork PRs cannot use the App secrets, so the test job is skipped for them.
@@ -170,8 +170,13 @@ Tasks are defined in `Taskfile.yaml` ([Task](https://taskfile.dev/)):
 
 ## Release
 
-Pushing a `v*` tag runs `release.yaml`, which publishes a GitHub release with GoReleaser
-(`.goreleaser.yaml`: linux/darwin/windows × amd64/arm64).
+`release.yaml` runs [tagpr](https://github.com/Songmu/tagpr) on every push to `main`: it keeps a
+release pull request open that bumps the version and adds the `CHANGELOG.md` entry (generated from
+the merged pull requests, grouped by the labels in `.github/release.yml`). Merging it tags `main`,
+and GoReleaser publishes the GitHub release (`.goreleaser.yaml`: linux/darwin/windows × amd64/arm64).
+Do not push tags or edit `CHANGELOG.md` by hand; label pull requests (`enhancement`, `bug`, ...) so
+they land in the right section. The tagpr job holds the App token, so never set `tagpr.command` /
+`tagpr.postVersionCommand` in `.tagpr`.
 
 ## Conventions
 

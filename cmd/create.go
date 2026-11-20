@@ -13,8 +13,10 @@ import (
 )
 
 type createOptions struct {
-	service string
-	color   string
+	service  string
+	color    string
+	incident string
+	status   string
 }
 
 // createResourceNames lists the singular names of the resources that support
@@ -76,6 +78,8 @@ func newCreateCmd() *cobra.Command {
 
 	cmd.Flags().StringVarP(&o.service, "service", "s", "", "Service name (required for labels; default: the context's service)")
 	cmd.Flags().StringVar(&o.color, "color", "", "Label color as a 6-digit hex code, with or without a leading # (required for labels)")
+	cmd.Flags().StringVar(&o.incident, "incident", "", "Incident UUID (required for actionitems)")
+	cmd.Flags().StringVar(&o.status, "status", "", "Action item status: open|closed|skipped (default: the API's default)")
 	return cmd
 }
 

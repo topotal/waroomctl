@@ -14,20 +14,22 @@ import (
 )
 
 type getOptions struct {
-	service string
-	page    int
-	perPage int
+	service  string
+	incident string
+	page     int
+	perPage  int
 }
 
 // resource describes one kind and what each verb does with it. get is nil
-// when the API has no single-item endpoint for the kind, and create is nil
-// when waroomctl cannot create it. The first alias is the singular name,
-// shown by verbs that act on a single item (e.g. `create label`).
+// when the API has no single-item endpoint for the kind, and create / delete
+// are nil when waroomctl cannot create / delete it. The first alias is the
+// singular name, shown by verbs that act on a single item (e.g. `create label`).
 type resource struct {
 	aliases []string
 	list    func(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error)
 	get     func(ctx context.Context, c *waroom.Client, o getOptions, name string) (printer.Table, error)
 	create  func(ctx context.Context, c *waroom.Client, o createOptions, name string) (printer.Table, error)
+	delete  func(ctx context.Context, c *waroom.Client, o deleteOptions, name string) error
 }
 
 var resources = map[string]resource{
@@ -59,6 +61,13 @@ var resources = map[string]resource{
 		aliases: []string{"postmortem", "pm"},
 		list:    listPostmortems,
 		get:     getPostmortem,
+	},
+	"actionitems": {
+		aliases: []string{"actionitem", "ai"},
+		list:    listActionItems,
+		get:     getActionItem,
+		create:  createActionItem,
+		delete:  deleteActionItem,
 	},
 }
 
@@ -135,6 +144,7 @@ func newGetCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&o.service, "service", "s", "", "Service name (required for labels; default: the context's service)")
+	cmd.Flags().StringVar(&o.incident, "incident", "", "Incident UUID (required for actionitems)")
 	cmd.Flags().IntVar(&o.page, "page", 0, "Page number")
 	cmd.Flags().IntVar(&o.perPage, "per-page", 0, "Number of items per page")
 	return cmd

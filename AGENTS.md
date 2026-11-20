@@ -14,6 +14,9 @@ waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
 waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
+waroomctl get actionitems --incident <incident-uuid>
+waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
+waroomctl delete actionitem <uuid> --incident <incident-uuid>
 ```
 
 Settings are resolved as flag > environment variable > current context > default:
@@ -99,10 +102,14 @@ Implications for work here:
   (`ResolveAPIKey`, which runs `api-key-command` only when a client is built) and builds the client.
 - `internal/config/` — config file load/save and validation.
 - `cmd/get.go` — `get RESOURCE [NAME]`. Resources are registered in the `resources` map with
-  aliases, a `list` func and optional `get` / `create` funcs (nil when unsupported).
+  aliases, a `list` func and optional `get` / `create` / `delete` funcs (nil when unsupported).
 - `cmd/create.go` — `create RESOURCE NAME`. Per-resource flags live in `createOptions`, and each
   resource's create func (e.g. `createLabel`) sits next to the verb rather than in `cmd/get.go`.
   Completion and the error for unsupported resources list only resources with a `create` func.
+- `cmd/delete.go` — `delete RESOURCE NAME`. Per-resource flags live in `deleteOptions`. Prints
+  `<resource> "<name>" deleted` (the API returns no body, so `-o` does not apply). Completion and
+  the error for unsupported resources list only resources with a `delete` func.
+- `cmd/actionitems.go` — every verb's funcs for `actionitems`, scoped by `--incident <uuid>`.
 - `internal/printer/` — renders a `printer.Table` as `table`, `json` or `yaml`. `Table.Raw` holds the
   full API response, which json/yaml print; the table columns are only for `table` output. YAML goes
   through JSON so the API's json tags decide field names.
@@ -129,8 +136,10 @@ one deliberate difference: resource logic lives per resource, not per verb.
 
 The resource registry predates this split (it and every resource's funcs are in `cmd/get.go`).
 Move toward the layout above when touching that code, e.g. when adding a new verb, rather than
-adding more to `cmd/get.go`. Verbs get settings and clients from `factory`, and default
-`-s/--service` to `Settings.Service` when the flag is empty.
+adding more to `cmd/get.go`. A resource added before `internal/resource/` exists keeps all its
+funcs in one `cmd/<resource>.go` (e.g. `cmd/actionitems.go`), so it can move as a whole later.
+Verbs get settings and clients from `factory`, and default `-s/--service` to `Settings.Service`
+when the flag is empty.
 
 ### Adding a resource to `get`
 
@@ -149,6 +158,13 @@ adding more to `cmd/get.go`. Verbs get settings and clients from `factory`, and 
 3. Validate required flags in the create func before calling the API, with errors like
    `--service is required for labels`.
 4. Tests go in `cmd/create_test.go`, using `newTestClient` (`cmd/helpers_test.go`) for a fake API.
+
+### Adding a resource to `delete`
+
+1. Write `deleteXxx(ctx, c, deleteOptions, name) error` next to the resource's other funcs. NAME is
+   required and identifies one item; never delete "all".
+2. Set `delete` on its entry in `resources`; add any scoping flags to `deleteOptions`.
+3. Validate required flags and NAME (e.g. UUID parsing) before calling the API.
 
 ## Development
 

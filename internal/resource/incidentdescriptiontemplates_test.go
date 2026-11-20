@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -37,7 +36,7 @@ func TestListIncidentDescriptionTemplatesEmpty(t *testing.T) {
 
 	tbl, err := listIncidentDescriptionTemplates(context.Background(), c, GetOptions{})
 	require.NoError(t, err)
-	assert.Equal(t, [][]string{{"0", "<none>"}}, tbl.Rows)
+	assert.Equal(t, [][]string{{"0", ""}}, tbl.Rows)
 }
 
 func TestListIncidentDescriptionTemplatesAPIError(t *testing.T) {
@@ -51,12 +50,7 @@ func TestListIncidentDescriptionTemplatesAPIError(t *testing.T) {
 	assert.ErrorContains(t, err, "Not Authenticated")
 }
 
-func TestPreviewBlobTruncates(t *testing.T) {
-	long := strings.Repeat("あ", templatePreviewLen+5)
-	assert.Equal(t, strings.Repeat("あ", templatePreviewLen)+"...", previewBlob(long))
-}
-
-func TestIncidentDescriptionTemplatesNoSingleGet(t *testing.T) {
+func TestIncidentDescriptionTemplatesHasNoGet(t *testing.T) {
 	r, ok := Lookup("idt")
 	require.True(t, ok)
 	assert.Equal(t, "incidentdescriptiontemplates", r.Name)

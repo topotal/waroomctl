@@ -42,7 +42,11 @@ changing commands, mirror kubectl's verbs, resource naming and flags instead of 
   kubectl verb fits, ask before introducing a new one.
 - **Resources have a plural canonical name plus singular and short aliases**
   (`incidents` / `incident` / `inc`), resolved through the shared registry so every verb accepts
-  the same names.
+  the same names. The first alias is the singular name.
+- **Write resource names the way kubectl users do**: plural when listing (`get incidents`),
+  singular when acting on one item (`get incident <uuid>`, `create label`, `delete label`). Help
+  text, examples and completion for single-item verbs (`create`, `delete`, `edit`) show the
+  singular name; the registry key and the client-coverage `resource=` marker stay plural.
 - **`NAME` identifies one item** by the API's natural key (UUID for incidents and postmortems,
   namespace for runbooks). Omitting it means "all".
 - **Use kubectl flag names and meanings** when an equivalent exists: `-o/--output`

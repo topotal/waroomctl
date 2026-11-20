@@ -51,7 +51,7 @@ func TestListIncidentDescriptionTemplatesAPIError(t *testing.T) {
 }
 
 func TestIncidentDescriptionTemplatesHasNoGet(t *testing.T) {
-	r, ok := Lookup("idt")
+	r, ok := Lookup("incdesctmpl")
 	require.True(t, ok)
 	assert.Equal(t, "incidentdescriptiontemplates", r.Name)
 	assert.Nil(t, r.Get)

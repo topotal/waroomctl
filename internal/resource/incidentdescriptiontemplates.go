@@ -12,7 +12,7 @@ import (
 // no NAME and no scope flag.
 var incidentDescriptionTemplates = Resource{
 	Name:    "incidentdescriptiontemplates",
-	Aliases: []string{"incidentdescriptiontemplate", "idt"},
+	Aliases: []string{"incidentdescriptiontemplate", "incdesctmpl"},
 	List:    listIncidentDescriptionTemplates,
 }
 

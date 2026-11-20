@@ -1,13 +1,23 @@
-package cmd
+package resource
 
 import (
 	"context"
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/spf13/pflag"
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/printer"
 )
+
+var actionItems = Resource{
+	Name:    "actionitems",
+	Aliases: []string{"actionitem", "ai"},
+	List:    listActionItems,
+	Get:     getActionItem,
+	Create:  newCreateActionItem,
+	Delete:  deleteActionItem,
+}
 
 var actionItemHeaders = []string{"UUID", "TITLE", "STATUS", "ASSIGNEE", "CREATED"}
 
@@ -31,12 +41,12 @@ func parseActionItemUUID(name string) (uuid.UUID, error) {
 	return id, nil
 }
 
-func listActionItems(ctx context.Context, c *waroom.Client, o getOptions) (printer.Table, error) {
-	incident, err := parseIncidentFlag(o.incident)
+func listActionItems(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
+	incident, err := parseIncidentFlag(o.Incident)
 	if err != nil {
 		return printer.Table{}, err
 	}
-	items, err := c.ActionItems.List(ctx, waroom.ListIncidentActionItemsParams{UUID: incident, Page: optPage(o.page), PerPage: optPage(o.perPage)})
+	items, err := c.ActionItems.List(ctx, waroom.ListIncidentActionItemsParams{UUID: incident, Page: optPage(o.Page), PerPage: optPage(o.PerPage)})
 	if err != nil {
 		return printer.Table{}, err
 	}
@@ -51,8 +61,8 @@ func listActionItems(ctx context.Context, c *waroom.Client, o getOptions) (print
 	return t, nil
 }
 
-func getActionItem(ctx context.Context, c *waroom.Client, o getOptions, name string) (printer.Table, error) {
-	incident, err := parseIncidentFlag(o.incident)
+func getActionItem(ctx context.Context, c *waroom.Client, o GetOptions, name string) (printer.Table, error) {
+	incident, err := parseIncidentFlag(o.Incident)
 	if err != nil {
 		return printer.Table{}, err
 	}
@@ -75,8 +85,22 @@ func getActionItem(ctx context.Context, c *waroom.Client, o getOptions, name str
 	}, nil
 }
 
+type actionItemCreateOptions struct {
+	incident string
+	status   string
+}
+
+func newCreateActionItem(fs *pflag.FlagSet, s *Scope) CreateFunc {
+	var status string
+	addIncidentFlag(fs, s)
+	fs.StringVar(&status, "status", "", "Action item status: open|closed|skipped (default: the API's default)")
+	return func(ctx context.Context, c *waroom.Client, name string) (printer.Table, error) {
+		return createActionItem(ctx, c, actionItemCreateOptions{incident: s.Incident, status: status}, name)
+	}
+}
+
 // createActionItem creates an action item titled name.
-func createActionItem(ctx context.Context, c *waroom.Client, o createOptions, name string) (printer.Table, error) {
+func createActionItem(ctx context.Context, c *waroom.Client, o actionItemCreateOptions, name string) (printer.Table, error) {
 	incident, err := parseIncidentFlag(o.incident)
 	if err != nil {
 		return printer.Table{}, err
@@ -112,8 +136,8 @@ func createActionItem(ctx context.Context, c *waroom.Client, o createOptions, na
 	}, nil
 }
 
-func deleteActionItem(ctx context.Context, c *waroom.Client, o deleteOptions, name string) error {
-	incident, err := parseIncidentFlag(o.incident)
+func deleteActionItem(ctx context.Context, c *waroom.Client, s Scope, name string) error {
+	incident, err := parseIncidentFlag(s.Incident)
 	if err != nil {
 		return err
 	}

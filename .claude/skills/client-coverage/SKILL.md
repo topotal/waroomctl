@@ -13,7 +13,7 @@ Coverage is tracked **per client method** (`<Service>.<Method>`); issues group m
 
 | Status | How it is determined |
 | --- | --- |
-| Implemented | The method is called from `cmd/*.go` (script status `used`) |
+| Implemented | The method is called from `cmd/*.go` or `internal/resource/*.go` (script status `used`) |
 | Unimplemented (has issue) | The method is listed in the marker of an **open** issue |
 | Not planned | The method is listed in the marker of an issue **closed as not_planned** |
 | Unimplemented (no issue) | None of the above (script status `unused`) → candidate for a new issue |
@@ -27,7 +27,7 @@ The marker is an HTML comment embedded in the issue body, so matching still work
 ```
 
 - `verb` is the waroomctl verb (`get`, `create`, `delete`, ...)
-- `resource` is the plural canonical resource name in the `resources` registry (`cmd/get.go`), existing or to be added
+- `resource` is the plural canonical resource name in the resource registry (`internal/resource/`), existing or to be added
 - `methods` is the comma-separated list of `<Service>.<Method>` the command will call. **Matching is per method**, so a method added to the client later becomes a new candidate even if an issue for the same `VERB RESOURCE` exists
 
 To decide not to support something, comment the reason and then **Close as not planned**. The skill excludes its methods from new-issue candidates, but **always lists them with the reason in every report** (the section is shown even when empty). If an issue is closed as completed but some of its methods are still `unused`, report it as an inconsistency.
@@ -41,7 +41,7 @@ To decide not to support something, comment the reason and then **Close as not p
 ```
 
 - `go.work` may point to `../waroom-client-go` (a local checkout), so the script uses `GOWORK=off` to read **the version pinned in go.mod**. Unreleased APIs in the local checkout are out of scope.
-- It prints each client method with its status, the existing verbs (top-level commands), and the `resources` registry with the verb funcs each resource has.
+- It prints each client method with its status, the existing verbs (top-level commands), and the resource registry with the verb funcs each resource has.
 - For signatures and type details, read `waroom/*.go` and `waroom/types.go` under the `source` directory printed by the script.
 
 ### 2. Map methods to `VERB RESOURCE` candidates
@@ -142,7 +142,7 @@ Implement `waroomctl <verb> <resource>`.
 ## Implementation notes
 
 <API constraints and design decisions the implementer must handle, taken from the report's notes column. Omit this section if there are none. Examples:>
-- Introduces the `<verb>` verb: add `cmd/<verb>.go` and a `<verb>` func field on `resource` in the shared registry.
+- Introduces the `<verb>` verb: add `cmd/<verb>.go` and a `<Verb>` func field on `resource.Resource` in the shared registry.
 - No `Get` API: `get <resource> NAME` must find the item via `List`; "not found in List" is a not-found error.
 - Scoped by a parent: required `-s/--service` (or `--incident`) flag, like `get labels`.
 - Singleton per parent: NAME is not used; the parent flag identifies the object.
@@ -150,7 +150,7 @@ Implement `waroomctl <verb> <resource>`.
 ## TODO
 
 - [ ] Add the verb command if it does not exist yet
-- [ ] Register / extend the resource in the `resources` registry (aliases, verb func)
+- [ ] Register / extend the resource in the resource registry (`internal/resource/`: aliases, verb func)
 - [ ] Implement with table columns for humans and `Raw` for `-o json|yaml`
 - [ ] Shell completion (resource names; item names where cheap)
 - [ ] Unit tests against a fake API server

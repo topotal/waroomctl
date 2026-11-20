@@ -11,6 +11,7 @@ version=$(GOWORK=off go list -m -f '{{.Version}}' "$mod")
 dir=$(GOWORK=off go mod download -json "$mod@$version" | jq -r .Dir)
 client_go=$(ls "$dir"/waroom/*.go | grep -v '_test\.go$')
 cmd_go=$(ls cmd/*.go | grep -v '_test\.go$')
+resource_go=$(ls internal/resource/*.go | grep -v '_test\.go$')
 
 echo "# client: $mod@$version"
 echo "# source: $dir"
@@ -31,11 +32,11 @@ aliases=$(awk '
   /^}/ { m="" }
 ' $client_go)
 
-# Client calls from cmd/, as "Field.Method"
-used=$(grep -ohE '\.[A-Z][A-Za-z]+\.[A-Z][A-Za-z]+\(' $cmd_go | sed -E 's/^\.//; s/\($//' | sort -u)
+# Client calls from cmd/ and internal/resource/, as "Field.Method"
+used=$(grep -ohE '\.[A-Z][A-Za-z]+\.[A-Z][A-Za-z]+\(' $cmd_go $resource_go | sed -E 's/^\.//; s/\($//' | sort -u)
 
 echo "## service methods (Service.Method<TAB>status)"
-echo "# status: used = called from cmd/, unused, alias-of <Field.Method> = delegates to that method"
+echo "# status: used = called from cmd/ or internal/resource/, unused, alias-of <Field.Method> = delegates to that method"
 grep -h '^func (s \*[A-Za-z]*Service) [A-Z]' $client_go \
   | sed -E 's/^func \(s \*([A-Za-z]+)\) ([A-Za-z]+)\(.*/\1 \2/' \
   | sort \
@@ -59,9 +60,8 @@ echo
 
 echo "## waroomctl: resources registry (name: verb funcs)"
 awk '
-  /^var resources = map\[string\]resource\{/ { f=1; next }
-  f && /^}/ { f=0 }
-  f && /^\t"[a-z-]+": \{/ { match($0, /"[a-z-]+"/); name=substr($0, RSTART+1, RLENGTH-2); funcs=""; next }
-  f && /^\t\t[a-z]+: +[A-Za-z]+,/ { split($0, a, ":"); gsub(/[\t ]/, "", a[1]); funcs=funcs" "a[1]; next }
-  f && /^\t},/ { print name":"funcs }
-' cmd/get.go
+  /^var [A-Za-z]+ = Resource\{/ { f=1; name=""; funcs=""; next }
+  f && /^\tName: / { match($0, /"[a-z-]+"/); name=substr($0, RSTART+1, RLENGTH-2); next }
+  f && /^\t(List|Get|Create|Delete): / { split($0, a, ":"); gsub(/[\t ]/, "", a[1]); funcs=funcs" "tolower(a[1]); next }
+  f && /^}/ { f=0; print name":"funcs }
+' $resource_go | sort

@@ -1,0 +1,124 @@
+// Package resource holds the resource registry and what each verb does with
+// each resource, one file per resource. Verbs in cmd/ look resources up here
+// and never switch on resource names.
+package resource
+
+import (
+	"context"
+	"sort"
+	"time"
+
+	"github.com/spf13/pflag"
+	"github.com/topotal/waroom-client-go/waroom"
+	"github.com/topotal/waroomctl/internal/printer"
+)
+
+// Scope holds the parent a resource lives under, like kubectl's namespace.
+// Only the resources that need a field read it.
+type Scope struct {
+	Service  string
+	Incident string
+}
+
+// GetOptions are the flags of `get`.
+type GetOptions struct {
+	Scope
+	Page    int
+	PerPage int
+}
+
+// CreateFunc creates one item named name, reading the flags its resource
+// registered.
+type CreateFunc func(ctx context.Context, c *waroom.Client, name string) (printer.Table, error)
+
+// Resource describes one kind and what each verb does with it. Get, Create and
+// Delete are nil when waroomctl cannot do that with the kind (e.g. the API has
+// no single-item endpoint).
+type Resource struct {
+	// Name is the plural canonical name.
+	Name string
+	// Aliases start with the singular name, shown by verbs that act on a
+	// single item (e.g. `create label`).
+	Aliases []string
+
+	List func(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error)
+	Get  func(ctx context.Context, c *waroom.Client, o GetOptions, name string) (printer.Table, error)
+	// Create registers the resource's own flags on fs, binding the scope flags
+	// it needs to s, and returns the func that creates an item. Each resource
+	// declares its flags so `create <resource> --help` shows only those.
+	Create func(fs *pflag.FlagSet, s *Scope) CreateFunc
+	Delete func(ctx context.Context, c *waroom.Client, s Scope, name string) error
+}
+
+// Singular returns the singular name.
+func (r Resource) Singular() string {
+	return r.Aliases[0]
+}
+
+var registry = []Resource{
+	actionItems,
+	incidents,
+	labels,
+	postmortems,
+	runbooks,
+	services,
+	users,
+}
+
+// All returns every resource, sorted by name.
+func All() []Resource {
+	all := append([]Resource(nil), registry...)
+	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
+	return all
+}
+
+// Lookup finds a resource by its plural name or any alias.
+func Lookup(name string) (Resource, bool) {
+	for _, r := range registry {
+		if r.Name == name {
+			return r, true
+		}
+		for _, a := range r.Aliases {
+			if a == name {
+				return r, true
+			}
+		}
+	}
+	return Resource{}, false
+}
+
+// AddScopeFlags registers the scope flags shared by every resource of a verb,
+// such as `get` and `delete`.
+func AddScopeFlags(fs *pflag.FlagSet, s *Scope) {
+	fs.StringVarP(&s.Service, "service", "s", "", "Service name (required for labels; default: the context's service)")
+	fs.StringVar(&s.Incident, "incident", "", "Incident UUID (required for actionitems)")
+}
+
+func addServiceFlag(fs *pflag.FlagSet, s *Scope) {
+	fs.StringVarP(&s.Service, "service", "s", "", "Service name (default: the context's service)")
+}
+
+func addIncidentFlag(fs *pflag.FlagSet, s *Scope) {
+	fs.StringVar(&s.Incident, "incident", "", "Incident UUID")
+}
+
+func optPage(n int) waroom.OptInt {
+	if n <= 0 {
+		return waroom.OptInt{}
+	}
+	return waroom.NewOptInt(n)
+}
+
+func formatTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Local().Format(time.DateTime)
+}
+
+func formatOptTime(t waroom.OptDateTime) string {
+	if v, ok := t.Get(); ok {
+		return formatTime(v)
+	}
+	return ""
+}

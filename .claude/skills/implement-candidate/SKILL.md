@@ -7,7 +7,7 @@ arguments: [issue]
 
 # implement-candidate
 
-Implement the command described by issue #$issue, following AGENTS.md ("Command design: follow kubectl") and the patterns in `cmd/get.go`.
+Implement the command described by issue #$issue, following AGENTS.md ("Command design: follow kubectl") and the patterns in `cmd/get.go` and `internal/resource/`.
 
 Read `${CLAUDE_SKILL_DIR}/../client-coverage/SKILL.md` for the issue marker format. Always refer to skill files through `${CLAUDE_SKILL_DIR}`: the work happens in a worktree checked out from `origin/main`, which may not contain these skill files. Invoking this skill authorizes the commit, push, and PR in step 9; do not do any other outward-facing action (closing the issue, merging) unless asked.
 
@@ -58,7 +58,7 @@ If the variables are not in the environment, try `direnv exec "$(git rev-parse -
 Before implementing, print a `/goal` command tailored to this issue for the user to paste (a skill cannot set a goal itself). The goal covers steps 2–6, ending when the live check passes; docs and the PR (steps 7–9) come after the goal is met. Keep it verifiable from the transcript:
 
 ```
-/goal `waroomctl <verb> <resource>` from issue #<issue> is implemented: every method in the issue marker is called from cmd/, unit tests for it exist in cmd/, `task ci` has been shown exiting 0 after the last code change, and `go run . <verb> <resource> ...` has been shown succeeding against $WAROOM_BASE_URL with table and `-o json` output after the last code change. Stop after 40 turns.
+/goal `waroomctl <verb> <resource>` from issue #<issue> is implemented: every method in the issue marker is called from internal/resource/ (or cmd/), unit tests for it exist in internal/resource/, `task ci` has been shown exiting 0 after the last code change, and `go run . <verb> <resource> ...` has been shown succeeding against $WAROOM_BASE_URL with table and `-o json` output after the last code change. Stop after 40 turns.
 ```
 
 Print it only when the connectivity check was `OK` and the user agreed to the live check (step 0). Otherwise print the same goal without the live-check clause and say the live check will be skipped.
@@ -74,8 +74,8 @@ Then continue without waiting.
 
 ## 3. Implement
 
-- **Resource registry**: resources and their aliases live in `resources` in `cmd/get.go`, shared by every verb. For a new resource, add it with plural name and aliases. For a new verb on an existing resource, add the verb's func field to `resource` (nil when unsupported) instead of creating a second registry.
-- **New verb** (not in the script's verb list): add `cmd/<verb>.go` modeled on `newGetCmd` — `Use: "<verb> RESOURCE [NAME]"`, `lookupResource`, an error naming the available resources, `ValidArgsFunction` that completes only resources supporting the verb, and `rootCmd.AddCommand` in `init`. If the verb needs per-resource flags, keep them in an options struct like `getOptions`.
+- **Resource registry**: follow AGENTS.md "Adding a resource". Each resource lives in `internal/resource/<resource>.go` (its `Resource` entry plus its funcs) and is listed in `registry` in `internal/resource/resource.go`, shared by every verb. For a new verb on an existing resource, add the verb's func field to `resource.Resource` (nil when unsupported) instead of creating a second registry.
+- **New verb** (not in the script's verb list): add `cmd/<verb>.go` modeled on `newGetCmd` / `newDeleteCmd` — `Use: "<verb> RESOURCE [NAME]"`, `resource.Lookup`, an error naming the available resources, `ValidArgsFunction` that completes only resources supporting the verb, and `rootCmd.AddCommand` in `init`. Scope flags come from `resource.AddScopeFlags`; a verb that takes request fields (like `create`) lets each resource register its own flags instead of growing a shared options struct.
 - **get**: write `listXxx` / `getXxx` returning `printer.Table{Headers, Rows, Raw}`. Use `optPage` for paging and `formatTime` / `formatOptTime` for timestamps. Parse UUIDs with `uuid.Parse` and wrap the error like `getIncident`.
 - **State-changing verbs**: print the result through `printer.Print` (the created / updated object, so `-o json|yaml` works). For `delete`, print a kubectl-style `<resource> "<name>" deleted` line in table mode. Require NAME for `delete` / `edit`; never delete "all".
 - Required scope flags error like `--service is required for labels`.
@@ -84,7 +84,7 @@ Then continue without waiting.
 
 ## 4. Unit tests
 
-Add tests in `cmd/` against a fake API server (`net/http/httptest`) and a client built with `waroom.NewClient(ctx, waroom.WithBaseURL(srv.URL), waroom.WithAPIKey("test"))`. If a shared helper for this does not exist yet in `cmd/*_test.go`, add one (e.g. `newTestClient(t, handler)`) and reuse it.
+Add tests in `internal/resource/<resource>_test.go` against a fake API server, using `newTestClient(t, handler)` (`internal/resource/helpers_test.go`). Verb wiring (a new verb, unsupported resources, flags reaching the funcs) is tested in `cmd/<verb>_test.go` with `useFakeAPI` (`cmd/helpers_test.go`).
 
 - Call the resource funcs directly and assert: the request (method, path under `/api/v0`, query / body), the table headers and rows, and that `Raw` is set.
 - Cover argument and flag validation (invalid UUID, missing scope flag, unsupported verb for a resource).

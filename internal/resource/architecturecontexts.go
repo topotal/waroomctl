@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/printer"
@@ -26,24 +25,13 @@ func listArchitectureContexts(ctx context.Context, c *waroom.Client, o GetOption
 	if err != nil {
 		return printer.Table{}, err
 	}
-	// The blob is free-form markdown, too long for a table cell: the table
-	// shows its size, and -o json|yaml prints it.
 	updated := ""
 	if v, ok := ac.UpdatedAt.Get(); ok {
 		updated = formatTime(v)
 	}
 	return printer.Table{
-		Headers: []string{"SERVICE", "LINES", "UPDATED"},
-		Rows:    [][]string{{ac.Service.Name, strconv.Itoa(architectureContextLines(ac.Blob)), updated}},
+		Headers: []string{"SERVICE", "LINES", "PREVIEW", "UPDATED"},
+		Rows:    [][]string{{ac.Service.Name, strconv.Itoa(blobLines(ac.Blob)), blobPreview(ac.Blob), updated}},
 		Raw:     ac,
 	}, nil
-}
-
-// architectureContextLines counts the lines of s, ignoring a trailing newline.
-func architectureContextLines(s string) int {
-	s = strings.TrimSuffix(s, "\n")
-	if s == "" {
-		return 0
-	}
-	return strings.Count(s, "\n") + 1
 }

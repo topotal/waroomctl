@@ -56,3 +56,7 @@ Settings are resolved as flag > environment variable > current context > default
 
 Note that `WAROOM_API_KEY` / `WAROOM_BASE_URL` override the context, so unset them when you
 switch between tenants with contexts.
+
+## Development
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for building, testing and checking against a running Waroom.

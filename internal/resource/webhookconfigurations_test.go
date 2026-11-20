@@ -36,9 +36,9 @@ func TestListWebhookConfigurations(t *testing.T) {
 	assert.Equal(t, "/api/v0/services/example-service/webhook_configurations", gotPath)
 	assert.Contains(t, gotQuery, "page=2")
 	assert.Contains(t, gotQuery, "per_page=1")
-	assert.Equal(t, []string{"UUID", "NAME", "URL", "STATE", "CREATED"}, tbl.Headers)
+	assert.Equal(t, []string{"UUID", "NAME", "HOST", "STATE", "CREATED"}, tbl.Headers)
 	require.Len(t, tbl.Rows, 1)
-	assert.Equal(t, []string{testWebhookConfigurationUUID, "example-webhook", "https://example.com/webhook", "verified"}, tbl.Rows[0][:4])
+	assert.Equal(t, []string{testWebhookConfigurationUUID, "example-webhook", "https://example.com", "verified"}, tbl.Rows[0][:4])
 	assert.NotEmpty(t, tbl.Rows[0][4], "CREATED")
 
 	// url.URL has no MarshalJSON of its own; the generated type must print it as a string.
@@ -55,7 +55,7 @@ func TestGetWebhookConfiguration(t *testing.T) {
 		io.WriteString(w, `{"webhook_configuration": {
 			"uuid": "00000000-0000-0000-0000-000000000010",
 			"name": "example-webhook",
-			"url": "https://example.com/webhook",
+			"url": "https://user:secret@example.com/hooks/path-token?token=placeholder-token",
 			"state": "unverified",
 			"webhook_subscription_events": [
 				{"uuid": "00000000-0000-0000-0000-000000000011", "event_type": "incident_created", "event_version": "v1"}
@@ -70,13 +70,19 @@ func TestGetWebhookConfiguration(t *testing.T) {
 
 	assert.Equal(t, http.MethodGet, gotMethod)
 	assert.Equal(t, "/api/v0/services/example-service/webhook_configurations/"+testWebhookConfigurationUUID, gotPath)
-	assert.Equal(t, []string{"UUID", "NAME", "URL", "STATE", "CREATED"}, tbl.Headers)
+	assert.Equal(t, []string{"UUID", "NAME", "HOST", "STATE", "CREATED"}, tbl.Headers)
 	require.Len(t, tbl.Rows, 1)
-	assert.Equal(t, []string{testWebhookConfigurationUUID, "example-webhook", "https://example.com/webhook", "unverified"}, tbl.Rows[0][:4])
+	assert.Equal(t, []string{testWebhookConfigurationUUID, "example-webhook", "https://example.com", "unverified"}, tbl.Rows[0][:4])
+	// The table shows only scheme://host: webhook URLs can embed tokens in userinfo, path or query.
+	for _, cell := range tbl.Rows[0] {
+		assert.NotContains(t, cell, "secret")
+		assert.NotContains(t, cell, "token")
+	}
 
 	b, err := json.Marshal(tbl.Raw)
 	require.NoError(t, err)
 	assert.Contains(t, string(b), `"event_type":"incident_created"`)
+	assert.Contains(t, string(b), `"url":"https://user:secret@example.com/hooks/path-token?token=placeholder-token"`, "-o json|yaml keeps the full URL")
 }
 
 func TestWebhookConfigurationValidation(t *testing.T) {

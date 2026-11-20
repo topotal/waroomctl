@@ -3,6 +3,7 @@ package resource
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"github.com/google/uuid"
 	"github.com/topotal/waroom-client-go/waroom"
@@ -17,7 +18,7 @@ var webhookConfigurations = Resource{
 	Get:     getWebhookConfiguration,
 }
 
-var webhookConfigurationHeaders = []string{"UUID", "NAME", "URL", "STATE", "CREATED"}
+var webhookConfigurationHeaders = []string{"UUID", "NAME", "HOST", "STATE", "CREATED"}
 
 func requireWebhookConfigurationService(service string) error {
 	if service == "" {
@@ -36,7 +37,7 @@ func listWebhookConfigurations(ctx context.Context, c *waroom.Client, o GetOptio
 	}
 	t := printer.Table{Headers: webhookConfigurationHeaders, Raw: items}
 	for _, w := range items {
-		t.Rows = append(t.Rows, []string{w.UUID.String(), w.Name, w.URL.String(), string(w.State), formatTime(w.CreatedAt)})
+		t.Rows = append(t.Rows, []string{w.UUID.String(), w.Name, webhookURLHost(w.URL), string(w.State), formatTime(w.CreatedAt)})
 	}
 	return t, nil
 }
@@ -55,7 +56,13 @@ func getWebhookConfiguration(ctx context.Context, c *waroom.Client, o GetOptions
 	}
 	return printer.Table{
 		Headers: webhookConfigurationHeaders,
-		Rows:    [][]string{{w.UUID.String(), w.Name, w.URL.String(), string(w.State), formatTime(w.CreatedAt)}},
+		Rows:    [][]string{{w.UUID.String(), w.Name, webhookURLHost(w.URL), string(w.State), formatTime(w.CreatedAt)}},
 		Raw:     w,
 	}, nil
+}
+
+// webhookURLHost reduces a webhook URL to scheme://host for the table. Webhook URLs can carry
+// tokens in userinfo, path or query; -o json|yaml still prints the full URL.
+func webhookURLHost(u url.URL) string {
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
 }

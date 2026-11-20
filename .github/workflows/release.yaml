@@ -1,28 +1,58 @@
 name: Release
 
-# Publishes a GitHub release with GoReleaser when a v* tag is pushed.
-# The private waroom-client-go module is fetched by download-modules.yaml, so
-# the release job only holds GITHUB_TOKEN (contents: write), not the App key.
+# tagpr keeps a release PR open for unreleased changes and tags main when it is
+# merged; GoReleaser then publishes the GitHub release.
+#
+# The tagpr job holds the App token (to open the release PR and push the tag)
+# but runs no repository code. The private waroom-client-go module is fetched
+# by download-modules.yaml, so the release job only holds GITHUB_TOKEN
+# (contents: write), not the App key.
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
+  tagpr:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tagpr.outputs.tag }}
+    steps:
+      # The App must be a bypass actor of the release-tag ruleset to push v* tags
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WAROOM_ECOSYSTEM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WAROOM_ECOSYSTEM_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: read
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - id: tagpr
+        uses: Songmu/tagpr@047aec4b6c0ce166f52958b5a97f5a3d927fd65b # v1.22.0
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+
   download:
+    needs: tagpr
+    if: needs.tagpr.outputs.tag != ''
     uses: ./.github/workflows/download-modules.yaml
     secrets: inherit
 
   release:
-    needs: download
+    needs: [tagpr, download]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,6 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.tagpr.outputs.tag }}
           # GoReleaser needs the full history and tags for the changelog.
           fetch-depth: 0
           persist-credentials: false

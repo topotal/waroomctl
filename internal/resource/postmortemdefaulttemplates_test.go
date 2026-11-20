@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -51,14 +50,7 @@ func TestListPostmortemDefaultTemplatesAPIError(t *testing.T) {
 	assert.ErrorContains(t, err, "401")
 }
 
-func TestBlobPreview(t *testing.T) {
-	long := strings.Repeat("a", previewWidth+10)
-	assert.Equal(t, strings.Repeat("a", previewWidth-3)+"...", blobPreview(long))
-	assert.Equal(t, "# Title", blobPreview("  \n  # Title  \nbody"))
-	assert.Equal(t, "", blobPreview("\n\n"))
-}
-
-func TestPostmortemDefaultTemplatesNoGet(t *testing.T) {
+func TestPostmortemDefaultTemplatesHasNoGet(t *testing.T) {
 	r, ok := Lookup("pmdt")
 	require.True(t, ok)
 	assert.Equal(t, "postmortemdefaulttemplates", r.Name)

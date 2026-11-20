@@ -2,31 +2,26 @@ package cmd
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/topotal/waroomctl/internal/resource"
 )
-
-type deleteOptions struct {
-	incident string
-}
 
 // deleteResourceNames lists the singular names of the resources that support
 // `delete`, like `kubectl delete pod`.
 func deleteResourceNames() []string {
 	var names []string
-	for _, r := range resources {
-		if r.delete != nil {
-			names = append(names, r.aliases[0])
+	for _, r := range resource.All() {
+		if r.Delete != nil {
+			names = append(names, r.Singular())
 		}
 	}
-	sort.Strings(names)
 	return names
 }
 
 func newDeleteCmd() *cobra.Command {
-	var o deleteOptions
+	var scope resource.Scope
 
 	cmd := &cobra.Command{
 		Use:   "delete RESOURCE NAME",
@@ -40,11 +35,11 @@ func newDeleteCmd() *cobra.Command {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			r, ok := lookupResource(args[0])
+			r, ok := resource.Lookup(args[0])
 			if !ok {
 				return fmt.Errorf("unknown resource %q (available: %s)", args[0], strings.Join(deleteResourceNames(), ", "))
 			}
-			if r.delete == nil {
+			if r.Delete == nil {
 				return fmt.Errorf("deleting %s is not supported (available: %s)", args[0], strings.Join(deleteResourceNames(), ", "))
 			}
 
@@ -52,22 +47,25 @@ func newDeleteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if scope.Service == "" {
+				scope.Service = s.Service
+			}
 			ctx := cmd.Context()
 			c, err := factory.Client(ctx, s)
 			if err != nil {
 				return err
 			}
 
-			if err := r.delete(ctx, c, o, args[1]); err != nil {
+			if err := r.Delete(ctx, c, scope, args[1]); err != nil {
 				return err
 			}
 			// The API returns no body, so there is nothing for -o json|yaml to print.
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s %q deleted\n", r.aliases[0], args[1])
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s %q deleted\n", r.Singular(), args[1])
 			return err
 		},
 	}
 
-	cmd.Flags().StringVar(&o.incident, "incident", "", "Incident UUID (required for actionitems)")
+	resource.AddScopeFlags(cmd.Flags(), &scope)
 	return cmd
 }
 

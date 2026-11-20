@@ -101,15 +101,17 @@ Implications for work here:
 - `internal/clientutil/` — `Factory`: resolves settings (`Settings`), the API key
   (`ResolveAPIKey`, which runs `api-key-command` only when a client is built) and builds the client.
 - `internal/config/` — config file load/save and validation.
-- `cmd/get.go` — `get RESOURCE [NAME]`. Resources are registered in the `resources` map with
-  aliases, a `list` func and optional `get` / `create` / `delete` funcs (nil when unsupported).
-- `cmd/create.go` — `create RESOURCE NAME`. Per-resource flags live in `createOptions`, and each
-  resource's create func (e.g. `createLabel`) sits next to the verb rather than in `cmd/get.go`.
-  Completion and the error for unsupported resources list only resources with a `create` func.
-- `cmd/delete.go` — `delete RESOURCE NAME`. Per-resource flags live in `deleteOptions`. Prints
-  `<resource> "<name>" deleted` (the API returns no body, so `-o` does not apply). Completion and
-  the error for unsupported resources list only resources with a `delete` func.
-- `cmd/actionitems.go` — every verb's funcs for `actionitems`, scoped by `--incident <uuid>`.
+- `cmd/get.go` — `get RESOURCE [NAME]`. Scope flags (`-s/--service`, `--incident`) are shared by
+  every resource, like kubectl's `-n`.
+- `cmd/create.go` — `create RESOURCE NAME`, built as one subcommand per resource (like
+  `kubectl create deployment`) so each shows only the flags its resource registers. Completion and
+  the error for unsupported resources list only resources with a `Create` func.
+- `cmd/delete.go` — `delete RESOURCE NAME`. Prints `<resource> "<name>" deleted` (the API returns
+  no body, so `-o` does not apply). Completion and the error for unsupported resources list only
+  resources with a `Delete` func.
+- `internal/resource/` — the resource registry (`resource.go`: `Resource`, `Lookup`, `All`, shared
+  option types and helpers) and one file per resource holding its registry entry and its list /
+  get / create / delete funcs (e.g. `actionitems.go`).
 - `internal/printer/` — renders a `printer.Table` as `table`, `json` or `yaml`. `Table.Raw` holds the
   full API response, which json/yaml print; the table columns are only for `table` output. YAML goes
   through JSON so the API's json tags decide field names.
@@ -121,50 +123,46 @@ one deliberate difference: resource logic lives per resource, not per verb.
 
 - **Verbs**: one file per verb in `cmd/` (`get.go`, `create.go`, ...). A verb with its own
   subcommands gets its own package, like kubectl's `pkg/cmd/config` (e.g. `cmd/config/` for
-  `waroomctl config ...`).
+  `waroomctl config ...`). Verb files hold only command wiring; they do not grow per resource.
 - **Shared plumbing** (kubectl's `cmdutil.Factory`): resolving settings (flags > environment
   variables > current context > defaults) and building the `*waroom.Client` happen in one place,
   `internal/clientutil/`. Verbs never read env vars or config files themselves.
 - **Printers**: `internal/printer/` (kubectl's cli-runtime printers). Verbs hand it a
   `printer.Table`; they do not format output themselves.
 - **Resources**: kubectl's verbs are generic because every Kubernetes resource has the same REST
-  shape. Waroom's API differs per resource, so each resource needs its own code. Keep the shared
-  registry (names, aliases, one func per verb, nil when unsupported) and the per-resource funcs in
-  `internal/resource/`, one file per resource (e.g. `runbookrules.go` holding its list / get /
-  create / delete funcs). Verbs look resources up through the registry and never switch on
-  resource names.
+  shape. Waroom's API differs per resource, so each resource needs its own code. The registry
+  (names, aliases, one func per verb, nil when unsupported) and the per-resource funcs live in
+  `internal/resource/`, one file per resource. Verbs look resources up through the registry and
+  never switch on resource names.
+- **Flags**: scope flags are shared by every resource of `get` / `delete` (`resource.AddScopeFlags`).
+  Request fields are per resource: a resource's `Create` registers its own flags, so they never
+  pile up on a shared options struct.
 
-The resource registry predates this split (it and every resource's funcs are in `cmd/get.go`).
-Move toward the layout above when touching that code, e.g. when adding a new verb, rather than
-adding more to `cmd/get.go`. A resource added before `internal/resource/` exists keeps all its
-funcs in one `cmd/<resource>.go` (e.g. `cmd/actionitems.go`), so it can move as a whole later.
 Verbs get settings and clients from `factory`, and default `-s/--service` to `Settings.Service`
 when the flag is empty.
 
-### Adding a resource to `get`
+### Adding a resource
 
-1. Write `listXxx` (and `getXxx` if the API supports it) returning a `printer.Table` with
-   `Headers`, `Rows` and `Raw` — in `internal/resource/<resource>.go` once that package exists,
-   in `cmd/get.go` until then.
-2. Register it in `resources` with plural name and aliases.
-3. Use `optPage` for paging params and `formatTime` / `formatOptTime` for timestamps.
+Create `internal/resource/<resource>.go` with a `var xxx = Resource{Name: ..., Aliases: ...}`
+entry holding the funcs below, and add it to `registry` in `resource.go`. Tests go in
+`internal/resource/<resource>_test.go`, calling the funcs directly with `newTestClient`
+(`internal/resource/helpers_test.go`) for a fake API.
 
-### Adding a resource to `create`
+- **get**: `listXxx(ctx, c, GetOptions)` (and `getXxx(ctx, c, GetOptions, name)` if the API
+  supports it) returning a `printer.Table` with `Headers`, `Rows` and `Raw`. Use `optPage` for
+  paging params and `formatTime` / `formatOptTime` for timestamps.
+- **create**: `createXxx(ctx, c, xxxCreateOptions, name)` returning the created object as a
+  `printer.Table` (same columns as its `get`, `Raw` set to the response), plus
+  `newCreateXxx(fs, s) CreateFunc` that registers the resource's flags (scope flags through
+  `addServiceFlag` / `addIncidentFlag`, which bind to `s` so the verb can apply the context's
+  service) and returns a closure calling `createXxx`. Validate required flags in `createXxx` before
+  calling the API, with errors like `--service is required for labels`.
+- **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required and identifies one item;
+  never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
+- A new scope flag goes in `Scope` and `AddScopeFlags` (plus an `addXxxFlag` helper for `create`).
 
-1. Write `createXxx(ctx, c, createOptions, name)` returning the created object as a
-   `printer.Table` (same columns as its `get`, `Raw` set to the response) — in
-   `internal/resource/<resource>.go` once that package exists, in `cmd/create.go` until then.
-2. Set `create` on its entry in `resources`; add any request flags to `createOptions`.
-3. Validate required flags in the create func before calling the API, with errors like
-   `--service is required for labels`.
-4. Tests go in `cmd/create_test.go`, using `newTestClient` (`cmd/helpers_test.go`) for a fake API.
-
-### Adding a resource to `delete`
-
-1. Write `deleteXxx(ctx, c, deleteOptions, name) error` next to the resource's other funcs. NAME is
-   required and identifies one item; never delete "all".
-2. Set `delete` on its entry in `resources`; add any scoping flags to `deleteOptions`.
-3. Validate required flags and NAME (e.g. UUID parsing) before calling the API.
+Tests for verb wiring (unsupported resources, flags reaching the funcs, output) go in
+`cmd/<verb>_test.go`, using `useFakeAPI` (`cmd/helpers_test.go`).
 
 ## Development
 

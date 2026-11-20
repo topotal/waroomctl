@@ -1,4 +1,4 @@
-package cmd
+package resource
 
 import (
 	"context"
@@ -50,7 +50,7 @@ func TestListActionItems(t *testing.T) {
 		}], "response_metadata": {"current_page": 2, "next_page": null, "prev_page": 1, "total_pages": 2, "total_count": 2}}`)
 	})
 
-	tbl, err := listActionItems(context.Background(), c, getOptions{incident: testIncidentUUID, page: 2, perPage: 1})
+	tbl, err := listActionItems(context.Background(), c, GetOptions{Scope: Scope{Incident: testIncidentUUID}, Page: 2, PerPage: 1})
 	require.NoError(t, err)
 
 	assert.Equal(t, http.MethodGet, gotMethod)
@@ -73,7 +73,7 @@ func TestGetActionItem(t *testing.T) {
 		io.WriteString(w, `{"action_item": `+actionItemJSON+`}`)
 	})
 
-	tbl, err := getActionItem(context.Background(), c, getOptions{incident: testIncidentUUID}, testActionItemUUID)
+	tbl, err := getActionItem(context.Background(), c, GetOptions{Scope: Scope{Incident: testIncidentUUID}}, testActionItemUUID)
 	require.NoError(t, err)
 
 	assert.Equal(t, http.MethodGet, gotMethod)
@@ -104,7 +104,7 @@ func TestCreateActionItem(t *testing.T) {
 				io.WriteString(w, `{"action_item": `+actionItemJSON+`}`)
 			})
 
-			tbl, err := createActionItem(context.Background(), c, createOptions{incident: testIncidentUUID, status: tt.status}, "Example action item")
+			tbl, err := createActionItem(context.Background(), c, actionItemCreateOptions{incident: testIncidentUUID, status: tt.status}, "Example action item")
 			require.NoError(t, err)
 
 			assert.Equal(t, http.MethodPost, gotMethod)
@@ -125,7 +125,7 @@ func TestDeleteActionItem(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	require.NoError(t, deleteActionItem(context.Background(), c, deleteOptions{incident: testIncidentUUID}, testActionItemUUID))
+	require.NoError(t, deleteActionItem(context.Background(), c, Scope{Incident: testIncidentUUID}, testActionItemUUID))
 	assert.Equal(t, http.MethodDelete, gotMethod)
 	assert.Equal(t, "/api/v0/incidents/"+testIncidentUUID+"/action_items/"+testActionItemUUID, gotPath)
 }
@@ -137,38 +137,38 @@ func TestActionItemValidation(t *testing.T) {
 		wantErr string
 	}{
 		{"list without incident", func(ctx context.Context, c *waroom.Client) error {
-			_, err := listActionItems(ctx, c, getOptions{})
+			_, err := listActionItems(ctx, c, GetOptions{})
 			return err
 		}, "--incident is required for actionitems"},
 		{"list with invalid incident", func(ctx context.Context, c *waroom.Client) error {
-			_, err := listActionItems(ctx, c, getOptions{incident: "not-a-uuid"})
+			_, err := listActionItems(ctx, c, GetOptions{Scope: Scope{Incident: "not-a-uuid"}})
 			return err
 		}, `invalid incident UUID "not-a-uuid"`},
 		{"get without incident", func(ctx context.Context, c *waroom.Client) error {
-			_, err := getActionItem(ctx, c, getOptions{}, testActionItemUUID)
+			_, err := getActionItem(ctx, c, GetOptions{}, testActionItemUUID)
 			return err
 		}, "--incident is required for actionitems"},
 		{"get with invalid UUID", func(ctx context.Context, c *waroom.Client) error {
-			_, err := getActionItem(ctx, c, getOptions{incident: testIncidentUUID}, "not-a-uuid")
+			_, err := getActionItem(ctx, c, GetOptions{Scope: Scope{Incident: testIncidentUUID}}, "not-a-uuid")
 			return err
 		}, `invalid action item UUID "not-a-uuid"`},
 		{"create without incident", func(ctx context.Context, c *waroom.Client) error {
-			_, err := createActionItem(ctx, c, createOptions{}, "Example action item")
+			_, err := createActionItem(ctx, c, actionItemCreateOptions{}, "Example action item")
 			return err
 		}, "--incident is required for actionitems"},
 		{"create with empty title", func(ctx context.Context, c *waroom.Client) error {
-			_, err := createActionItem(ctx, c, createOptions{incident: testIncidentUUID}, "")
+			_, err := createActionItem(ctx, c, actionItemCreateOptions{incident: testIncidentUUID}, "")
 			return err
 		}, "an action item title is required"},
 		{"create with invalid status", func(ctx context.Context, c *waroom.Client) error {
-			_, err := createActionItem(ctx, c, createOptions{incident: testIncidentUUID, status: "done"}, "Example action item")
+			_, err := createActionItem(ctx, c, actionItemCreateOptions{incident: testIncidentUUID, status: "done"}, "Example action item")
 			return err
 		}, `invalid --status "done"`},
 		{"delete without incident", func(ctx context.Context, c *waroom.Client) error {
-			return deleteActionItem(ctx, c, deleteOptions{}, testActionItemUUID)
+			return deleteActionItem(ctx, c, Scope{}, testActionItemUUID)
 		}, "--incident is required for actionitems"},
 		{"delete with invalid UUID", func(ctx context.Context, c *waroom.Client) error {
-			return deleteActionItem(ctx, c, deleteOptions{incident: testIncidentUUID}, "not-a-uuid")
+			return deleteActionItem(ctx, c, Scope{Incident: testIncidentUUID}, "not-a-uuid")
 		}, `invalid action item UUID "not-a-uuid"`},
 	}
 	for _, tt := range tests {

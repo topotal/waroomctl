@@ -4,38 +4,23 @@ import (
 	"bytes"
 	"io"
 	"net/http"
-	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/topotal/waroomctl/internal/clientutil"
-	"github.com/topotal/waroomctl/internal/config"
+)
+
+const (
+	testIncidentUUID   = "00000000-0000-0000-0000-000000000001"
+	testActionItemUUID = "00000000-0000-0000-0000-000000000002"
 )
 
 func TestDeleteCmd(t *testing.T) {
 	var gotMethod, gotPath string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		gotMethod, gotPath = r.Method, r.URL.Path
 		w.WriteHeader(http.StatusNoContent)
-	}))
-	t.Cleanup(srv.Close)
-
-	// Point the shared factory at the fake server, ignoring the user's config.
-	configPath := filepath.Join(t.TempDir(), "config.yaml")
-	orig := factory
-	factory = &clientutil.Factory{
-		APIKey:  "test",
-		BaseURL: srv.URL,
-		Getenv: func(key string) string {
-			if key == config.EnvConfig {
-				return configPath
-			}
-			return ""
-		},
-	}
-	t.Cleanup(func() { factory = orig })
+	}, "")
 
 	var out bytes.Buffer
 	cmd := newDeleteCmd()

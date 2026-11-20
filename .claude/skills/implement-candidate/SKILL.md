@@ -134,26 +134,31 @@ Do this only when `task ci` passes. If it still fails, stop at the report and as
 
   Closes #<issue>
   ```
+  Add the `Co-Authored-By` trailer if the session asks for one, but never a `Claude-Session:` trailer or any session URL.
 - `git push -u origin feat/<verb>-<resource>`
 - Open the PR against `main`:
   ```sh
   gh pr create --base main --title 'feat(<verb>): add <verb> <resource>' --body-file <scratchpad>/pr-<verb>-<resource>.md
   ```
   Open it as a draft (`--draft`) when the live check was not run or did not pass; otherwise ready for review.
-- PR body:
+- PR body: keep it short. Reviewers read the diff; the body only says what the diff cannot.
   ```markdown
   Closes #<issue>
 
   ## Summary
-  <usage, flags, table columns, and how the implementation notes were handled>
+  <one or two lines: what the command does. Add a line only for non-obvious choices (e.g. how an implementation note was decided)>
 
-  ## Testing
-  - task ci: pass
-  - Live check: <ran against <endpoint host> and passed | not run: <reason>>
+  ```sh
+  waroomctl <verb> <resource> ... [flags]
+  ```
 
   ## Notes
-  <open questions for reviewers>
+  <only what a reviewer must pay attention to: the live check was not run or failed (and why), open questions, things that could not be tested>
   ```
-  End the body with the attribution lines the session asks for, if any.
+  - Always include the usage block: every form the command adds, with its flags (placeholders only, no tenant data).
+  - Omit `## Notes` entirely when there is nothing to say.
+  - Do not write that `task ci` passes or that the live check passed, and do not list the tests or files that were added; passing is the precondition for opening the PR as ready for review.
+  - Write the body in English.
+  End the body with the "Generated with Claude Code" attribution line if the session asks for one, but never include the session URL / session ID.
 
 Finally, give the user the PR URL and the worktree path. Leave the issue's checklist and state to the PR (it closes the issue on merge). Keep the worktree for review follow-ups; tell the user it can be removed after merge with `git worktree remove .claude/worktrees/<verb>-<resource>`.

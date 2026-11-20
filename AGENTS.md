@@ -82,10 +82,35 @@ Implications for work here:
   full API response, which json/yaml print; the table columns are only for `table` output. YAML goes
   through JSON so the API's json tags decide field names.
 
+### Code layout: follow kubectl, split by resource
+
+The code layout follows kubectl's split between verbs, shared command plumbing and printers, with
+one deliberate difference: resource logic lives per resource, not per verb.
+
+- **Verbs**: one file per verb in `cmd/` (`get.go`, `create.go`, ...). A verb with its own
+  subcommands gets its own package, like kubectl's `pkg/cmd/config` (e.g. `cmd/config/` for
+  `waroomctl config ...`).
+- **Shared plumbing** (kubectl's `cmdutil.Factory`): resolving settings (flags > environment
+  variables > current context > defaults) and building the `*waroom.Client` happen in one place,
+  `internal/clientutil/`. Verbs never read env vars or config files themselves.
+- **Printers**: `internal/printer/` (kubectl's cli-runtime printers). Verbs hand it a
+  `printer.Table`; they do not format output themselves.
+- **Resources**: kubectl's verbs are generic because every Kubernetes resource has the same REST
+  shape. Waroom's API differs per resource, so each resource needs its own code. Keep the shared
+  registry (names, aliases, one func per verb, nil when unsupported) and the per-resource funcs in
+  `internal/resource/`, one file per resource (e.g. `runbookrules.go` holding its list / get /
+  create / delete funcs). Verbs look resources up through the registry and never switch on
+  resource names.
+
+The current code predates this split (the registry and every resource's funcs are in
+`cmd/get.go`, `newClient` is in `cmd/root.go`). Move toward the layout above when touching that
+code, e.g. when adding a new verb or contexts, rather than adding more to `cmd/get.go`.
+
 ### Adding a resource to `get`
 
-1. Write `listXxx` (and `getXxx` if the API supports it) in `cmd/get.go`, returning a
-   `printer.Table` with `Headers`, `Rows` and `Raw`.
+1. Write `listXxx` (and `getXxx` if the API supports it) returning a `printer.Table` with
+   `Headers`, `Rows` and `Raw` — in `internal/resource/<resource>.go` once that package exists,
+   in `cmd/get.go` until then.
 2. Register it in `resources` with plural name and aliases.
 3. Use `optPage` for paging params and `formatTime` / `formatOptTime` for timestamps.
 

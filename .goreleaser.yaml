@@ -24,6 +24,23 @@ builds:
       - -X github.com/topotal/waroomctl/cmd.commit={{.ShortCommit}}
       - -X github.com/topotal/waroomctl/cmd.date={{.Date}}
 
+# Sign the darwin binaries with the Developer ID Application certificate and
+# notarize them, so Gatekeeper accepts them. GoReleaser does this on Linux (via
+# quill). The secrets live in the `release` environment, so this is skipped for
+# local snapshots and any job without them.
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: "{{.Env.MACOS_SIGN_P12}}"
+        password: "{{.Env.MACOS_SIGN_PASSWORD}}"
+      notarize:
+        issuer_id: "{{.Env.MACOS_NOTARY_ISSUER_ID}}"
+        key_id: "{{.Env.MACOS_NOTARY_KEY_ID}}"
+        key: "{{.Env.MACOS_NOTARY_KEY}}"
+        wait: true
+        timeout: 20m
+
 archives:
   - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"

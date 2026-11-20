@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/config"
 )
@@ -17,9 +19,7 @@ func newFactory(t *testing.T, cfg *config.Config, env map[string]string) *Factor
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if cfg != nil {
-		if err := cfg.Save(path); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, cfg.Save(path))
 	}
 	e := map[string]string{config.EnvConfig: path}
 	for k, v := range env {
@@ -68,12 +68,10 @@ func TestSettingsPrecedence(t *testing.T) {
 			f := newFactory(t, tt.cfg, tt.env)
 			f.BaseURL, f.Context = tt.flags.BaseURL, tt.flags.Context
 			s, err := f.Settings()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if s.ContextName != tt.wantContext || s.BaseURL != tt.wantBaseURL || s.Service != tt.wantService {
-				t.Errorf("Settings() = {%q %q %q}, want {%q %q %q}", s.ContextName, s.BaseURL, s.Service, tt.wantContext, tt.wantBaseURL, tt.wantService)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantContext, s.ContextName, "ContextName")
+			assert.Equal(t, tt.wantBaseURL, s.BaseURL, "BaseURL")
+			assert.Equal(t, tt.wantService, s.Service, "Service")
 		})
 	}
 }
@@ -81,9 +79,8 @@ func TestSettingsPrecedence(t *testing.T) {
 func TestSettingsUnknownContext(t *testing.T) {
 	f := newFactory(t, testConfig, nil)
 	f.Context = "nope"
-	if _, err := f.Settings(); err == nil || !strings.Contains(err.Error(), `context "nope" not found`) {
-		t.Errorf("Settings() error = %v, want context not found", err)
-	}
+	_, err := f.Settings()
+	assert.ErrorContains(t, err, `context "nope" not found`)
 }
 
 func TestResolveAPIKey(t *testing.T) {
@@ -107,22 +104,14 @@ func TestResolveAPIKey(t *testing.T) {
 			f := newFactory(t, testConfig, tt.env)
 			f.APIKey, f.Context = tt.flags.APIKey, tt.flags.Context
 			s, err := f.Settings()
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			got, err := f.ResolveAPIKey(context.Background(), s)
 			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Errorf("ResolveAPIKey() error = %v, want containing %q", err, tt.wantErr)
-				}
+				assert.ErrorContains(t, err, tt.wantErr)
 				return
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Errorf("ResolveAPIKey() = %q, want %q", got, tt.want)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
@@ -132,13 +121,10 @@ func TestRunShell(t *testing.T) {
 		t.Skip("runs a shell")
 	}
 	got, err := runShell(context.Background(), "echo key")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(got) != "key" {
-		t.Errorf("runShell() = %q, want key", got)
-	}
-	if _, err := runShell(context.Background(), "echo secret; exit 3"); err == nil || strings.Contains(err.Error(), "secret") {
-		t.Errorf("runShell() error = %v, want exit error without output", err)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, "key", strings.TrimSpace(got))
+
+	_, err = runShell(context.Background(), "echo secret; exit 3")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "secret", "error leaks the command output")
 }

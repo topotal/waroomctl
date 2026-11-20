@@ -153,6 +153,8 @@ Pushing a `v*` tag runs `release.yaml`, which publishes a GitHub release with Go
 ## Conventions
 
 - Code, comments and commit messages are in English. Match the surrounding comment density.
+- Tests use [testify](https://github.com/stretchr/testify): `require` when the test cannot go on
+  after a failure (setup, errors before using a result), `assert` for the checks themselves.
 - Pin GitHub Actions by commit SHA with a version comment. Dependency updates come from Renovate.
 - Do not hard-code API keys or tenant-specific data (incident titles, service names, etc.) in code,
   tests or docs. Waroom is multi-tenant; use placeholders in examples.

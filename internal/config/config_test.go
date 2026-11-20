@@ -3,8 +3,10 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPath(t *testing.T) {
@@ -12,9 +14,7 @@ func TestPath(t *testing.T) {
 		return func(k string) string { return m[k] }
 	}
 	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	tests := []struct {
 		name string
 		env  map[string]string
@@ -28,24 +28,17 @@ func TestPath(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Path(env(tt.env))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Errorf("Path() = %q, want %q", got, tt.want)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
 
 func TestLoadMissingFile(t *testing.T) {
 	c, err := Load(filepath.Join(t.TempDir(), "missing.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.CurrentContext != "" || len(c.Contexts) != 0 {
-		t.Errorf("Load() = %+v, want empty config", c)
-	}
+	require.NoError(t, err)
+	assert.Empty(t, c.CurrentContext)
+	assert.Empty(t, c.Contexts)
 }
 
 func TestSaveAndLoad(t *testing.T) {
@@ -57,24 +50,15 @@ func TestSaveAndLoad(t *testing.T) {
 			{Name: "prod", APIKeyCommand: "op read op://vault/item/api-key"},
 		},
 	}
-	if err := want.Save(path); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, want.Save(path))
 	fi, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := fi.Mode().Perm(); perm != 0o600 {
-		t.Errorf("permission = %o, want 600", perm)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
 
 	got, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.CurrentContext != want.CurrentContext || len(got.Contexts) != 2 || got.Contexts[0] != want.Contexts[0] || got.Contexts[1] != want.Contexts[1] {
-		t.Errorf("Load() = %+v, want %+v", got, want)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, want.CurrentContext, got.CurrentContext)
+	assert.Equal(t, want.Contexts, got.Contexts)
 }
 
 func TestLoadRejects(t *testing.T) {
@@ -93,29 +77,17 @@ func TestLoadRejects(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")
-			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, os.WriteFile(path, []byte(tt.content), 0o600))
 			_, err := Load(path)
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("Load() error = %v, want containing %q", err, tt.wantErr)
-			}
-			if err != nil && strings.Contains(err.Error(), "secret") {
-				t.Errorf("error leaks the API key: %v", err)
-			}
+			require.ErrorContains(t, err, tt.wantErr)
+			assert.NotContains(t, err.Error(), "secret", "error leaks the API key")
 		})
 	}
 }
 
 func TestDeleteContext(t *testing.T) {
 	c := &Config{Contexts: []Context{{Name: "a"}, {Name: "b"}, {Name: "c"}}}
-	if !c.DeleteContext("b") {
-		t.Fatal("DeleteContext(b) = false")
-	}
-	if c.DeleteContext("b") {
-		t.Error("DeleteContext(b) twice = true")
-	}
-	if got := strings.Join(c.ContextNames(), ","); got != "a,c" {
-		t.Errorf("ContextNames() = %q, want a,c", got)
-	}
+	require.True(t, c.DeleteContext("b"))
+	assert.False(t, c.DeleteContext("b"), "DeleteContext(b) twice")
+	assert.Equal(t, []string{"a", "c"}, c.ContextNames())
 }

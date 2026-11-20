@@ -4,8 +4,18 @@ name: Release
 # merged; GoReleaser then publishes the GitHub release.
 #
 # The tagpr job holds the App token (to open the release PR and push the tag)
-# but runs no repository code. The release job builds repository code, so it
-# only holds GITHUB_TOKEN (contents: write), not the App key.
+# but runs no repository code.
+#
+# The release job builds repository code, signs and notarizes the darwin
+# binaries, and updates the cask in topotal/homebrew-tap. It runs in the
+# "release" environment, which only main can use and which holds the signing
+# secrets.
+#
+# Exception to "no App credentials in jobs that run repository code": the
+# release job mints an App token scoped to homebrew-tap (contents: write) so
+# GoReleaser can push the cask. If more CLIs share the tap, move the push to a
+# separate job that builds nothing (homebrew_casks.skip_upload) so a release
+# job cannot touch other casks.
 
 on:
   push:
@@ -50,6 +60,7 @@ jobs:
     needs: tagpr
     if: needs.tagpr.outputs.tag != ''
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     env:
@@ -67,9 +78,25 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - id: tap-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WAROOM_ECOSYSTEM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WAROOM_ECOSYSTEM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.3
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ steps.tap-token.outputs.token }}
+          # Environment secrets of "release".
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}

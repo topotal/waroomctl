@@ -6,9 +6,16 @@ Run `waroomctl --help` for usage examples, and `waroomctl VERB --help` for each 
 
 ## Installation
 
-Download the archive for your OS and architecture (linux / darwin / windows, amd64 / arm64) from
+With [Homebrew](https://brew.sh/) (macOS / Linux), which also installs shell completions for bash,
+zsh and fish:
+
+```sh
+brew install topotal/tap/waroomctl
+```
+
+Or download the archive for your OS and architecture (linux / darwin / windows, amd64 / arm64) from
 [GitHub Releases](https://github.com/topotal/waroomctl/releases), extract it, and put `waroomctl`
-on your `PATH`.
+on your `PATH`. The macOS binaries are signed and notarized.
 
 Or build it from source with Go (version in `go.mod`):
 

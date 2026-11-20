@@ -62,6 +62,7 @@ var registry = []Resource{
 	postmortems,
 	postmortemTemplates,
 	runbooks,
+	runbookRules,
 	services,
 	users,
 }

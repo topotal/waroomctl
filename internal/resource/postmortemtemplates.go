@@ -13,7 +13,7 @@ import (
 // organization default template (PostmortemService.GetTemplate).
 var postmortemTemplates = Resource{
 	Name:    "postmortemtemplates",
-	Aliases: []string{"postmortemtemplate", "pmt"},
+	Aliases: []string{"postmortemtemplate", "pmtmpl"},
 	List:    listPostmortemTemplates,
 	Get:     getPostmortemTemplate,
 }

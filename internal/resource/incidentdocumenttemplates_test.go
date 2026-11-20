@@ -49,7 +49,7 @@ func TestListIncidentDocumentTemplatesRequiresService(t *testing.T) {
 }
 
 func TestIncidentDocumentTemplatesHasNoGet(t *testing.T) {
-	for _, name := range []string{"incidentdocumenttemplates", "incidentdocumenttemplate", "idoc"} {
+	for _, name := range []string{"incidentdocumenttemplates", "incidentdocumenttemplate", "incdoctmpl"} {
 		r, ok := Lookup(name)
 		require.True(t, ok, name)
 		assert.Equal(t, "incidentdocumenttemplates", r.Name)

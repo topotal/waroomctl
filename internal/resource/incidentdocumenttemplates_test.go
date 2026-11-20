@@ -48,18 +48,11 @@ func TestListIncidentDocumentTemplatesRequiresService(t *testing.T) {
 	assert.ErrorContains(t, err, "--service is required for incidentdocumenttemplates")
 }
 
-func TestIncidentDocumentTemplatesLookup(t *testing.T) {
+func TestIncidentDocumentTemplatesHasNoGet(t *testing.T) {
 	for _, name := range []string{"incidentdocumenttemplates", "incidentdocumenttemplate", "idoc"} {
 		r, ok := Lookup(name)
 		require.True(t, ok, name)
 		assert.Equal(t, "incidentdocumenttemplates", r.Name)
 		assert.Nil(t, r.Get, "singleton: no single-item get")
 	}
-}
-
-func TestTemplatePreview(t *testing.T) {
-	assert.Equal(t, "", templatePreview("", 10))
-	assert.Equal(t, "a b", templatePreview("\n  \n\ta\tb\nc", 10))
-	assert.Equal(t, "abcdefg...", templatePreview("abcdefghijklmnop", 10))
-	assert.Equal(t, "あいうえお", templatePreview("あいうえお", 10))
 }

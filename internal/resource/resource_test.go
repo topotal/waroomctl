@@ -31,3 +31,24 @@ func TestLookup(t *testing.T) {
 	_, ok := Lookup("nope")
 	assert.False(t, ok)
 }
+
+func TestBlobLines(t *testing.T) {
+	for in, want := range map[string]int{"": 0, "\n": 0, "a": 1, "a\n": 1, "a\n\n": 2, "a\nb": 2} {
+		assert.Equal(t, want, blobLines(in), "%q", in)
+	}
+}
+
+func TestBlobPreview(t *testing.T) {
+	long := strings.Repeat("a", blobPreviewWidth+1)
+	tests := map[string]string{
+		"":                                    "",
+		"\n  \n":                              "",
+		"\n  \n\ta\tb\nc":                     "a b",
+		strings.Repeat("a", blobPreviewWidth): strings.Repeat("a", blobPreviewWidth),
+		long:                                  strings.Repeat("a", blobPreviewWidth-3) + "...",
+		"あいうえお":                               "あいうえお",
+	}
+	for in, want := range tests {
+		assert.Equal(t, want, blobPreview(in), "%q", in)
+	}
+}

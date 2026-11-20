@@ -6,6 +6,7 @@ package resource
 import (
 	"context"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/spf13/pflag"
@@ -123,6 +124,35 @@ func formatTime(t time.Time) string {
 func formatOptTime(t waroom.OptDateTime) string {
 	if v, ok := t.Get(); ok {
 		return formatTime(v)
+	}
+	return ""
+}
+
+// blobPreviewWidth caps the PREVIEW column of markdown-blob resources;
+// -o json|yaml prints the full blob.
+const blobPreviewWidth = 50
+
+// blobLines counts the lines of s, ignoring one trailing newline.
+func blobLines(s string) int {
+	s = strings.TrimSuffix(s, "\n")
+	if s == "" {
+		return 0
+	}
+	return strings.Count(s, "\n") + 1
+}
+
+// blobPreview returns the first non-blank line of s with tabs replaced (they
+// would split table cells), cut to blobPreviewWidth runes including "...".
+func blobPreview(s string) string {
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(strings.ReplaceAll(line, "\t", " "))
+		if line == "" {
+			continue
+		}
+		if r := []rune(line); len(r) > blobPreviewWidth {
+			return string(r[:blobPreviewWidth-3]) + "..."
+		}
+		return line
 	}
 	return ""
 }

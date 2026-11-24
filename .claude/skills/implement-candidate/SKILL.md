@@ -117,7 +117,7 @@ If the check is `NG` or the user declined, say the live check was skipped.
 
 ## 7. Docs
 
-- Update the root command's `Long` examples in `cmd/root.go`, README and AGENTS.md (Layout, "Adding a resource to `get`" or an equivalent section for the new verb) when a verb is added or the usage changes. Keep examples generic (placeholders, no tenant data).
+- When a verb is added or the usage changes, update the root command's `Long` examples in `cmd/root.go` (the README and AGENTS.md do not list examples) and AGENTS.md (Layout, "Adding a resource to `get`" or an equivalent section for the new verb). Keep examples generic (placeholders, no tenant data).
 
 ## 8. Report
 

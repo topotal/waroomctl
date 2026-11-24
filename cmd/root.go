@@ -65,6 +65,7 @@ managed with "waroomctl config".
 Examples:
   waroomctl get incidents
   waroomctl get incident <uuid> -o yaml
+  waroomctl describe postmortem <uuid>
   waroomctl get labels --service my-service
   waroomctl create service my-service
   waroomctl create label my-label --service my-service --color "#ff0000"
@@ -87,6 +88,8 @@ Examples:
   waroomctl delete postmortemtemplate <uuid>
   waroomctl edit incidentdescriptiontemplate
   waroomctl delete incidentdescriptiontemplate
+  waroomctl edit architecturecontext --service my-service
+  waroomctl describe architecturecontext --service my-service
   waroomctl version`,
 	SilenceUsage: true,
 }

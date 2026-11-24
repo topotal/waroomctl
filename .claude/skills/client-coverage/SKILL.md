@@ -158,7 +158,7 @@ Implement `waroomctl <verb> <resource>`.
 - [ ] Shell completion (resource names; item names where cheap)
 - [ ] Unit tests against a fake API server
 - [ ] Verify against a running Waroom
-- [ ] Update README / AGENTS.md if the verb or usage examples change
+- [ ] Update the `cmd/root.go` help examples (and README / AGENTS.md if the verb changes)
 
 ## If we decide not to support this
 

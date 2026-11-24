@@ -62,6 +62,6 @@ echo "## waroomctl: resources registry (name: verb funcs)"
 awk '
   /^var [A-Za-z]+ = Resource\{/ { f=1; name=""; funcs=""; next }
   f && /^\tName: / { match($0, /"[a-z-]+"/); name=substr($0, RSTART+1, RLENGTH-2); next }
-  f && /^\t(List|Get|Create|Delete): / { split($0, a, ":"); gsub(/[\t ]/, "", a[1]); funcs=funcs" "tolower(a[1]); next }
+  f && /^\t(List|Get|Create|Delete|Edit|Describe): / { split($0, a, ":"); gsub(/[\t ]/, "", a[1]); funcs=funcs" "tolower(a[1]); next }
   f && /^}/ { f=0; print name":"funcs }
 ' $resource_go | sort

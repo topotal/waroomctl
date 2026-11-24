@@ -61,6 +61,7 @@ Follow the kubectl rules in AGENTS.md ("Command design: follow kubectl"). This c
 - **One issue per `VERB RESOURCE`.** Group all methods the command calls (e.g. `get runbookrules` → `RunbookRuleService.List`). If a resource already has `get` via List but not Get, the candidate is `get RESOURCE` with only the Get method.
 - **Resource naming**: plural canonical name plus singular and short aliases (`incidents` / `incident` / `inc`). Reflect parent/child relationships in the name, following existing names. Settings attached once per parent, such as `*NotificationSlackChannel` / `*IncidentDocumentTemplate` / `*ArchitectureContext` on `ServiceService`, become their own resource scoped by `-s/--service`. Children of an incident (action items, postmortem template of a postmortem) are scoped by a parent flag in the same way.
 - **Record API constraints in notes**: no `Get` (single item must come from List), required parent scope, singleton shape, paging params, fields the table should show. These go into the report's notes column and the issue's "Implementation notes".
+- **`describe` goes with `get`.** `describe` calls the same `List` / `Get` methods as `get`, so it never becomes a candidate of its own. When the response has a markdown blob or other long text that a `get` table can only preview or leave out (AGENTS.md "Adding a resource" → describe), add "Also add `describe <resource>`" to the `get` candidate's notes. For a resource that already has `get` and such text but no `describe` in the registry, list it under Inconsistencies as "`describe <resource>` missing" instead of filing an issue.
 - **New verbs**: if the candidate's verb is not in the script's verb list yet, note "introduces the `<verb>` verb" — that issue also adds the top-level command.
 - Unlike Terraform, operational data (incidents, postmortems, action items) is a good fit for a CLI; do not treat it as Needs decision just for being operational.
 
@@ -146,12 +147,14 @@ Implement `waroomctl <verb> <resource>`.
 - No `Get` API: `get <resource> NAME` must find the item via `List`; "not found in List" is a not-found error.
 - Scoped by a parent: required `-s/--service` (or `--incident`) flag, like `get labels`.
 - Singleton per parent: NAME is not used; the parent flag identifies the object.
+- Also add `describe <resource>`: the response has a markdown blob / long text the `get` table only previews.
 
 ## TODO
 
 - [ ] Add the verb command if it does not exist yet
 - [ ] Register / extend the resource in the resource registry (`internal/resource/`: aliases, verb func)
 - [ ] Implement with table columns for humans and `Raw` for `-o json|yaml`
+- [ ] `get` only: add `describe` too when the notes ask for it
 - [ ] Shell completion (resource names; item names where cheap)
 - [ ] Unit tests against a fake API server
 - [ ] Verify against a running Waroom

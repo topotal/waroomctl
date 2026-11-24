@@ -185,3 +185,83 @@ func TestDeletePostmortemTemplateErrors(t *testing.T) {
 		assert.ErrorContains(t, deletePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID), "404")
 	})
 }
+
+func TestFetchPostmortemTemplateEdit(t *testing.T) {
+	var gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"postmortem_template": `+postmortemTemplateJSON+`}`)
+	})
+
+	doc, err := fetchPostmortemTemplateEdit(context.Background(), c, Scope{}, testPostmortemTemplateUUID)
+	require.NoError(t, err)
+	assert.Equal(t, "/api/v0/postmortem_templates/"+testPostmortemTemplateUUID, gotPath)
+	b, err := json.Marshal(doc)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"title": "Example template", "blob": "# Summary\n"}`, string(b))
+
+	_, err = fetchPostmortemTemplateEdit(context.Background(), c, Scope{}, "not-a-uuid")
+	assert.ErrorContains(t, err, `invalid postmortem template UUID "not-a-uuid"`)
+}
+
+func TestUpdatePostmortemTemplate(t *testing.T) {
+	const orig = `{"title": "Example template", "blob": "# Summary\n"}`
+	tests := []struct {
+		name     string
+		edited   string
+		wantBody string
+	}{
+		{"blob", `{"title": "Example template", "blob": "# Summary\n\n## Impact\n"}`, `{"postmortem_template": {"blob": "# Summary\n\n## Impact\n"}}`},
+		{"title", `{"title": "Renamed", "blob": "# Summary\n"}`, `{"postmortem_template": {"title": "Renamed"}}`},
+		{"clear title", `{"title": null, "blob": "# Summary\n"}`, `{"postmortem_template": {"title": null}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotPath, gotBody string
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				b, _ := io.ReadAll(r.Body)
+				gotBody = string(b)
+				w.Header().Set("Content-Type", "application/json")
+				io.WriteString(w, `{"postmortem_template": `+postmortemTemplateJSON+`}`)
+			})
+
+			tbl, err := updatePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID, []byte(orig), []byte(tt.edited))
+			require.NoError(t, err)
+			assert.Equal(t, http.MethodPatch, gotMethod)
+			assert.Equal(t, "/api/v0/postmortem_templates/"+testPostmortemTemplateUUID, gotPath)
+			assert.JSONEq(t, tt.wantBody, gotBody)
+			assert.Equal(t, []string{"UUID", "TITLE", "CREATED", "UPDATED"}, tbl.Headers)
+			require.Len(t, tbl.Rows, 1)
+			assert.Equal(t, []string{testPostmortemTemplateUUID, "Example template"}, tbl.Rows[0][:2])
+			assert.NotNil(t, tbl.Raw)
+		})
+	}
+}
+
+func TestUpdatePostmortemTemplateErrors(t *testing.T) {
+	const orig = `{"title": "Example template", "blob": "# Summary\n"}`
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+	})
+	tests := []struct {
+		name    string
+		uuid    string
+		edited  string
+		wantErr string
+	}{
+		{"invalid UUID", "not-a-uuid", orig, `invalid postmortem template UUID "not-a-uuid"`},
+		{"unknown field", testPostmortemTemplateUUID, `{"title": "Example template", "blob": "# Summary\n", "uuid": "x"}`, `unknown field "uuid"`},
+		{"blank blob", testPostmortemTemplateUUID, `{"title": "Example template", "blob": "  \n"}`, "blob must not be blank"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := updatePostmortemTemplate(context.Background(), c, Scope{}, tt.uuid, []byte(orig), []byte(tt.edited))
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+
+	_, err := updatePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID, []byte(orig), []byte(orig))
+	assert.ErrorIs(t, err, ErrNoChanges)
+}

@@ -2,6 +2,7 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -24,6 +25,7 @@ var postmortemTemplates = Resource{
 	Create:            newCreatePostmortemTemplate,
 	CreateWithoutName: true,
 	Delete:            deletePostmortemTemplate,
+	Edit:              &Editor{Fetch: fetchPostmortemTemplateEdit, Update: updatePostmortemTemplate},
 }
 
 // postmortemTemplateHeaders leave out the markdown blob; -o json|yaml prints it.
@@ -108,4 +110,71 @@ func deletePostmortemTemplate(ctx context.Context, c *waroom.Client, _ Scope, na
 		return fmt.Errorf("invalid postmortem template UUID %q: %w", name, err)
 	}
 	return c.PostmortemTemplates.Delete(ctx, waroom.DeletePostmortemTemplateByUuidParams{UUID: id})
+}
+
+// postmortemTemplateEdit is what `edit postmortemtemplate` opens: the fields
+// the update API takes. A null title clears it.
+type postmortemTemplateEdit struct {
+	Title *string `json:"title"`
+	Blob  string  `json:"blob"`
+}
+
+func fetchPostmortemTemplateEdit(ctx context.Context, c *waroom.Client, _ Scope, name string) (any, error) {
+	id, err := uuid.Parse(name)
+	if err != nil {
+		return nil, fmt.Errorf("invalid postmortem template UUID %q: %w", name, err)
+	}
+	p, err := c.PostmortemTemplates.Get(ctx, waroom.GetPostmortemTemplateByUuidParams{UUID: id})
+	if err != nil {
+		return nil, err
+	}
+	e := postmortemTemplateEdit{Blob: p.Blob}
+	if title, ok := p.Title.Get(); ok {
+		e.Title = &title
+	}
+	return e, nil
+}
+
+// updatePostmortemTemplate sends the fields that differ between orig and
+// edited.
+func updatePostmortemTemplate(ctx context.Context, c *waroom.Client, _ Scope, name string, orig, edited []byte) (printer.Table, error) {
+	id, err := uuid.Parse(name)
+	if err != nil {
+		return printer.Table{}, fmt.Errorf("invalid postmortem template UUID %q: %w", name, err)
+	}
+	var before, after postmortemTemplateEdit
+	if err := json.Unmarshal(orig, &before); err != nil {
+		return printer.Table{}, err
+	}
+	if err := decodeEdited(edited, &after); err != nil {
+		return printer.Table{}, err
+	}
+
+	var req waroom.UpdatePostmortemTemplateByUuidReq
+	switch {
+	case after.Title == nil && before.Title != nil:
+		req.Title.SetToNull()
+	case after.Title != nil && (before.Title == nil || *after.Title != *before.Title):
+		req.Title.SetTo(*after.Title)
+	}
+	if after.Blob != before.Blob {
+		// The API rejects a blank blob.
+		if strings.TrimSpace(after.Blob) == "" {
+			return printer.Table{}, fmt.Errorf("blob must not be blank")
+		}
+		req.Blob.SetTo(after.Blob)
+	}
+	if !req.Title.Set && !req.Blob.Set {
+		return printer.Table{}, ErrNoChanges
+	}
+	p, err := c.PostmortemTemplates.Update(ctx, req, waroom.UpdatePostmortemTemplateByUuidParams{UUID: id})
+	if err != nil {
+		return printer.Table{}, err
+	}
+	title, _ := p.Title.Get()
+	return printer.Table{
+		Headers: postmortemTemplateHeaders,
+		Rows:    [][]string{{p.UUID.String(), title, formatTime(p.CreatedAt), formatTime(p.UpdatedAt)}},
+		Raw:     p,
+	}, nil
 }

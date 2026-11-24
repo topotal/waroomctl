@@ -158,6 +158,50 @@ fi
 	assert.Contains(t, string(b), "color: nope")
 }
 
+// fakePostmortemDefaultTemplateAPI serves the default postmortem template and
+// records the PATCH bodies it gets.
+func fakePostmortemDefaultTemplateAPI(t *testing.T) *[]string {
+	t.Helper()
+	var patches []string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		assert.Equal(t, "/api/v0/postmortem_template", r.URL.Path)
+		switch r.Method {
+		case http.MethodGet:
+			io.WriteString(w, `{"blob": "# Summary\n"}`)
+		case http.MethodPatch:
+			b, _ := io.ReadAll(r.Body)
+			patches = append(patches, string(b))
+			io.WriteString(w, `{"blob": "# Summary\n\n## Impact\n"}`)
+		default:
+			assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+		}
+	}, "")
+	return &patches
+}
+
+// A singleton takes no NAME.
+func TestEditCmdSingleton(t *testing.T) {
+	patches := fakePostmortemDefaultTemplateAPI(t)
+	useEditor(t, `
+grep -q 'Summary' "$1" || exit 1
+printf 'blob: |\n  # Summary\n\n  ## Impact\n' > "$1"
+`)
+
+	out, _, err := runEdit(t, "postmortemdefaulttemplate")
+	require.NoError(t, err)
+	assert.Equal(t, "postmortemdefaulttemplate edited\n", out)
+	require.Len(t, *patches, 1)
+	assert.JSONEq(t, `{"blob": "# Summary\n\n## Impact\n"}`, (*patches)[0])
+}
+
+func TestEditCmdSingletonRejectsName(t *testing.T) {
+	patches := fakePostmortemDefaultTemplateAPI(t)
+
+	_, _, err := runEdit(t, "postmortemdefaulttemplate", "x")
+	assert.ErrorContains(t, err, "postmortemdefaulttemplates takes no NAME")
+	assert.Empty(t, *patches)
+}
 func TestEditCmdUnsupportedResource(t *testing.T) {
 	tests := []struct {
 		args    []string

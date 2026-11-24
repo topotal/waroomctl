@@ -70,6 +70,7 @@ Examples:
   waroomctl create service my-service
   waroomctl create label my-label --service my-service --color "#ff0000"
   waroomctl edit label my-label --service my-service
+  waroomctl edit postmortemdefaulttemplate
   waroomctl delete label my-label --service my-service
   waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
   waroomctl delete runbookrule <uuid> --service my-service

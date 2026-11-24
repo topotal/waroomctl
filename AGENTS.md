@@ -91,6 +91,9 @@ Implications for work here:
 - `cmd/root.go` — root command, global flags (`--api-key`, `--base-url`, `--context`,
   `-o/--output`, `--debug`) bound to the shared `clientutil.Factory`, and version info injected by
   GoReleaser via `-ldflags`.
+- `cmd/version.go` — `version`, like `kubectl version`: prints that version info, the
+  waroom-client-go version (from the build info) and the OpenAPI spec version it was generated from
+  (`waroom.APISpecVersion`); `-o json|yaml` supported.
 - `cmd/config/` — `config init|set-context|use-context|get-contexts|current-context|view|delete-context`.
 - `internal/clientutil/` — `Factory`: resolves settings (`Settings`), the API key
   (`ResolveAPIKey`, which runs `api-key-command` only when a client is built) and builds the client.

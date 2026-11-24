@@ -67,13 +67,7 @@ func createRunbook(ctx context.Context, c *waroom.Client, o runbookCreateOptions
 	if o.filename == "" {
 		return printer.Table{}, fmt.Errorf("-f/--filename is required for runbooks")
 	}
-	var blob []byte
-	var err error
-	if o.filename == "-" {
-		blob, err = io.ReadAll(o.stdin)
-	} else {
-		blob, err = os.ReadFile(o.filename)
-	}
+	blob, err := readFilename(o.filename, o.stdin)
 	if err != nil {
 		return printer.Table{}, err
 	}

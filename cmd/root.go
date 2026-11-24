@@ -77,7 +77,9 @@ Examples:
   waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
   waroomctl delete actionitem <uuid> --incident <incident-uuid>
   waroomctl create runbook my-runbook -f runbook.md
-  waroomctl delete runbook my-runbook`,
+  waroomctl delete runbook my-runbook
+  waroomctl create postmortemtemplate --title "Default" -f template.md
+  waroomctl delete postmortemtemplate <uuid>`,
 	SilenceUsage: true,
 	Version:      version,
 }

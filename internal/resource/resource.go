@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -198,4 +200,13 @@ func blobPreview(s string) string {
 		return line
 	}
 	return ""
+}
+
+// readFilename reads the content given by -f/--filename, from stdin when
+// filename is "-".
+func readFilename(filename string, stdin io.Reader) ([]byte, error) {
+	if filename == "-" {
+		return io.ReadAll(stdin)
+	}
+	return os.ReadFile(filename)
 }

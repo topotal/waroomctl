@@ -19,6 +19,8 @@ import (
 const (
 	EnvAPIKey  = "WAROOM_API_KEY"
 	EnvBaseURL = "WAROOM_BASE_URL"
+	// EnvEditor names the editor for `edit`, ahead of $EDITOR (like $KUBE_EDITOR).
+	EnvEditor = "WAROOMCTL_EDITOR"
 )
 
 // Factory holds the global flags. Verbs ask it for settings and clients
@@ -52,6 +54,20 @@ func (f *Factory) getenv(key string) string {
 		return f.Getenv(key)
 	}
 	return os.Getenv(key)
+}
+
+// Editor returns the editor command for `edit`: $WAROOMCTL_EDITOR, then
+// $EDITOR, then vi (notepad on Windows).
+func (f *Factory) Editor() string {
+	for _, key := range []string{EnvEditor, "EDITOR"} {
+		if v := f.getenv(key); v != "" {
+			return v
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return "notepad"
+	}
+	return "vi"
 }
 
 // ConfigPath returns the config file path.

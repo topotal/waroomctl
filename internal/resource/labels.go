@@ -2,10 +2,12 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/spf13/pflag"
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/printer"
@@ -16,7 +18,10 @@ var labels = Resource{
 	Aliases: []string{"label"},
 	List:    listLabels,
 	Create:  newCreateLabel,
+	Edit:    &Editor{Fetch: fetchLabelEdit, Update: updateLabel},
 }
+
+var labelHeaders = []string{"UUID", "NAME", "COLOR", "CREATED"}
 
 func listLabels(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
 	if o.Service == "" {
@@ -26,9 +31,9 @@ func listLabels(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Ta
 	if err != nil {
 		return printer.Table{}, err
 	}
-	t := printer.Table{Headers: []string{"UUID", "NAME", "COLOR", "CREATED"}, Raw: items}
+	t := printer.Table{Headers: labelHeaders, Raw: items}
 	for _, l := range items {
-		t.Rows = append(t.Rows, []string{l.UUID.String(), l.Name, "#" + l.Color, formatTime(l.CreatedAt)})
+		t.Rows = append(t.Rows, labelRow(l))
 	}
 	return t, nil
 }
@@ -66,7 +71,114 @@ func createLabel(ctx context.Context, c *waroom.Client, o labelCreateOptions, na
 		return printer.Table{}, err
 	}
 	return printer.Table{
-		Headers: []string{"UUID", "NAME", "COLOR", "CREATED"},
+		Headers: labelHeaders,
+		Rows:    [][]string{{l.UUID.String(), l.Name, "#" + l.Color, formatTime(l.CreatedAt)}},
+		Raw:     l,
+	}, nil
+}
+
+// labelPageSize is the largest per_page the API accepts, used when scanning
+// every page for a single label.
+const labelPageSize = 100
+
+func labelRow(l waroom.Label) []string {
+	return []string{l.UUID.String(), l.Name, "#" + l.Color, formatTime(l.CreatedAt)}
+}
+
+func parseLabelUUID(name string) (uuid.UUID, error) {
+	id, err := uuid.Parse(name)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("invalid label UUID %q: %w", name, err)
+	}
+	return id, nil
+}
+
+// findLabel finds one label by UUID. The API has no single-item endpoint, so
+// it pages through List until the label shows up or a page comes back empty.
+func findLabel(ctx context.Context, c *waroom.Client, service string, id uuid.UUID) (waroom.Label, error) {
+	for page := 1; ; page++ {
+		items, err := c.Labels.List(ctx, waroom.ListServiceLabelsParams{
+			Name:    service,
+			Page:    waroom.NewOptInt(page),
+			PerPage: waroom.NewOptInt(labelPageSize),
+		})
+		if err != nil {
+			return waroom.Label{}, err
+		}
+		for _, l := range items {
+			if l.UUID == id {
+				return l, nil
+			}
+		}
+		if len(items) == 0 {
+			return waroom.Label{}, fmt.Errorf("label %q not found in service %q", id, service)
+		}
+	}
+}
+
+// labelEdit is what `edit label` opens: the fields the update API takes.
+type labelEdit struct {
+	Name string `json:"name"`
+	// Color has no leading "#", as the API returns it; unquoted, "#" would
+	// start a YAML comment.
+	Color string `json:"color"`
+}
+
+func fetchLabelEdit(ctx context.Context, c *waroom.Client, s Scope, name string) (any, error) {
+	if s.Service == "" {
+		return nil, fmt.Errorf("--service is required for labels (or set a service in the context)")
+	}
+	id, err := parseLabelUUID(name)
+	if err != nil {
+		return nil, err
+	}
+	l, err := findLabel(ctx, c, s.Service, id)
+	if err != nil {
+		return nil, err
+	}
+	return labelEdit{Name: l.Name, Color: l.Color}, nil
+}
+
+// updateLabel sends the fields that differ between orig and edited.
+func updateLabel(ctx context.Context, c *waroom.Client, s Scope, name string, orig, edited []byte) (printer.Table, error) {
+	if s.Service == "" {
+		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
+	}
+	id, err := parseLabelUUID(name)
+	if err != nil {
+		return printer.Table{}, err
+	}
+	var before, after labelEdit
+	if err := json.Unmarshal(orig, &before); err != nil {
+		return printer.Table{}, err
+	}
+	if err := decodeEdited(edited, &after); err != nil {
+		return printer.Table{}, err
+	}
+	after.Color = strings.TrimPrefix(after.Color, "#")
+	if after.Name == "" {
+		return printer.Table{}, fmt.Errorf("name is required")
+	}
+	if !hexColor.MatchString(after.Color) {
+		return printer.Table{}, fmt.Errorf("invalid color %q: want a 6-digit hex code such as ff0000", after.Color)
+	}
+
+	var req waroom.UpdateServiceLabelReq
+	if after.Name != before.Name {
+		req.Name.SetTo(after.Name)
+	}
+	if after.Color != before.Color {
+		req.Color.SetTo(after.Color)
+	}
+	if !req.Name.Set && !req.Color.Set {
+		return printer.Table{}, ErrNoChanges
+	}
+	l, err := c.Labels.Update(ctx, req, waroom.UpdateServiceLabelParams{Name: s.Service, UUID: id})
+	if err != nil {
+		return printer.Table{}, err
+	}
+	return printer.Table{
+		Headers: labelHeaders,
 		Rows:    [][]string{{l.UUID.String(), l.Name, "#" + l.Color, formatTime(l.CreatedAt)}},
 		Raw:     l,
 	}, nil

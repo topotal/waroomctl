@@ -82,6 +82,14 @@ task run -- get users --per-page 1
 > State-changing commands (`create`, `delete`, `edit`) change real data in the target
 > organization. Name test objects with a `waroomctl-test-` prefix and clean them up afterwards.
 
+To check `edit` without an interactive editor, point `WAROOMCTL_EDITOR` at a script that rewrites
+the file it gets as `$1`:
+
+```shell
+printf '#!/bin/sh\nperl -pi -e "s/^color: .*/color: 00ff00/" "$1"\n' > /tmp/edit.sh && chmod +x /tmp/edit.sh
+WAROOMCTL_EDITOR=/tmp/edit.sh task run -- edit label <uuid> -s <service>
+```
+
 There is no automated E2E suite yet.
 
 ### Test data that cannot be cleaned up or set up through the API

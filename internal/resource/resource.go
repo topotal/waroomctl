@@ -4,7 +4,11 @@
 package resource
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -32,9 +36,21 @@ type GetOptions struct {
 // registered.
 type CreateFunc func(ctx context.Context, c *waroom.Client, name string) (printer.Table, error)
 
-// Resource describes one kind and what each verb does with it. Get, Create and
-// Delete are nil when waroomctl cannot do that with the kind; Get may scan List
-// when the API has no single-item endpoint.
+// ErrNoChanges is returned by Editor.Update when the edited document changes
+// no field, so `edit` cancels instead of calling the API.
+var ErrNoChanges = errors.New("no changes")
+
+// Editor is what `edit` does with one item. Fetch returns the item's writable
+// fields, which the verb opens as YAML; Update gets the original and edited
+// documents as JSON and sends the changed fields.
+type Editor struct {
+	Fetch  func(ctx context.Context, c *waroom.Client, s Scope, name string) (any, error)
+	Update func(ctx context.Context, c *waroom.Client, s Scope, name string, orig, edited []byte) (printer.Table, error)
+}
+
+// Resource describes one kind and what each verb does with it. Get, Create,
+// Delete and Edit are nil when waroomctl cannot do that with the kind; Get may
+// scan List when the API has no single-item endpoint.
 type Resource struct {
 	// Name is the plural canonical name.
 	Name string
@@ -49,6 +65,7 @@ type Resource struct {
 	// declares its flags so `create <resource> --help` shows only those.
 	Create func(fs *pflag.FlagSet, s *Scope) CreateFunc
 	Delete func(ctx context.Context, c *waroom.Client, s Scope, name string) error
+	Edit   *Editor
 }
 
 // Singular returns the singular name.
@@ -108,6 +125,17 @@ func addServiceFlag(fs *pflag.FlagSet, s *Scope) {
 
 func addIncidentFlag(fs *pflag.FlagSet, s *Scope) {
 	fs.StringVar(&s.Incident, "incident", "", "Incident UUID")
+}
+
+// decodeEdited decodes an edited document into v, rejecting fields v does not
+// have so that a misspelled field is not silently dropped.
+func decodeEdited(data []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return fmt.Errorf("invalid document: %w", err)
+	}
+	return nil
 }
 
 func optPage(n int) waroom.OptInt {

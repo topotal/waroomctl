@@ -8,6 +8,7 @@ waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
 waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
+waroomctl edit label <uuid> --service my-service
 waroomctl get actionitems --incident <incident-uuid>
 waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
 waroomctl delete actionitem <uuid> --incident <incident-uuid>
@@ -93,6 +94,14 @@ Settings are resolved as flag > environment variable > current context > default
 
 Note that `WAROOM_API_KEY` / `WAROOM_BASE_URL` override the context, so unset them when you
 switch between tenants with contexts.
+
+## Editing resources
+
+`waroomctl edit RESOURCE NAME` works like `kubectl edit`: it opens the writable fields of the item
+as YAML in your editor and, when you save and close it, sends the fields you changed. The editor is
+`$WAROOMCTL_EDITOR`, then `$EDITOR`, then `vi`; it may include arguments (e.g. `code --wait`).
+Saving the file unchanged or empty cancels the edit. If the update fails, the editor reopens with
+the error at the top; save it unchanged to give up (a copy of your changes is kept).
 
 ## Development
 

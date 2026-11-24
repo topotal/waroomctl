@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "local>topotal/renovate-config"
+    "local>topotal/renovate-config",
     "github>aquaproj/aqua-renovate-config#2.15.0", // doc: https://zenn.dev/shunsuke_suzuki/books/aqua-handbook/viewer/renovate
     "github>suzuki-shunsuke/renovate-config#4.0.0",
   ]

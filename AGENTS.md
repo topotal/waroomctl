@@ -33,6 +33,8 @@ waroomctl edit postmortemtemplate <uuid>
 waroomctl delete postmortemtemplate <uuid>
 waroomctl edit incidentdescriptiontemplate
 waroomctl delete incidentdescriptiontemplate
+waroomctl edit architecturecontext --service my-service
+waroomctl describe architecturecontext --service my-service
 ```
 
 Settings are resolved as flag > environment variable > current context > default:

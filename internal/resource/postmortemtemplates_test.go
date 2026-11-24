@@ -2,8 +2,12 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -76,4 +80,108 @@ func TestGetPostmortemTemplateInvalidUUID(t *testing.T) {
 
 	_, err := getPostmortemTemplate(context.Background(), c, GetOptions{}, "not-a-uuid")
 	assert.ErrorContains(t, err, `invalid postmortem template UUID "not-a-uuid"`)
+}
+
+func TestCreatePostmortemTemplate(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "template.md")
+	require.NoError(t, os.WriteFile(file, []byte("# Summary\n"), 0o600))
+
+	tests := []struct {
+		name     string
+		opts     postmortemTemplateCreateOptions
+		wantBody string
+	}{
+		{"file with title", postmortemTemplateCreateOptions{title: "Example template", filename: file}, `{"title": "Example template", "blob": "# Summary\n"}`},
+		{"stdin without title", postmortemTemplateCreateOptions{filename: "-", stdin: strings.NewReader("# Summary\n")}, `{"blob": "# Summary\n"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotPath string
+			var gotBody struct {
+				PostmortemTemplate map[string]any `json:"postmortem_template"`
+			}
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusCreated)
+				io.WriteString(w, `{"postmortem_template": `+postmortemTemplateJSON+`}`)
+			})
+
+			tbl, err := createPostmortemTemplate(context.Background(), c, tt.opts)
+			require.NoError(t, err)
+
+			assert.Equal(t, http.MethodPost, gotMethod)
+			assert.Equal(t, "/api/v0/postmortem_templates", gotPath)
+			// The spec marks the read-only uuid and timestamps as required in the
+			// request, so the client sends zero values that the API ignores.
+			got := map[string]any{}
+			for _, k := range []string{"title", "blob"} {
+				if v, ok := gotBody.PostmortemTemplate[k]; ok {
+					got[k] = v
+				}
+			}
+			gotJSON, _ := json.Marshal(got)
+			assert.JSONEq(t, tt.wantBody, string(gotJSON))
+			assert.Equal(t, []string{"UUID", "TITLE", "CREATED", "UPDATED"}, tbl.Headers)
+			require.Len(t, tbl.Rows, 1)
+			assert.Equal(t, []string{testPostmortemTemplateUUID, "Example template"}, tbl.Rows[0][:2])
+			assert.NotEmpty(t, tbl.Rows[0][2], "CREATED")
+			assert.NotEmpty(t, tbl.Rows[0][3], "UPDATED")
+			assert.NotNil(t, tbl.Raw)
+		})
+	}
+}
+
+func TestCreatePostmortemTemplateErrors(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty.md")
+	require.NoError(t, os.WriteFile(empty, []byte(" \n"), 0o600))
+
+	tests := []struct {
+		name    string
+		opts    postmortemTemplateCreateOptions
+		wantErr string
+	}{
+		{"no filename", postmortemTemplateCreateOptions{}, "-f/--filename is required for postmortemtemplates"},
+		{"missing file", postmortemTemplateCreateOptions{filename: filepath.Join(t.TempDir(), "missing.md")}, "no such file"},
+		{"empty content", postmortemTemplateCreateOptions{filename: empty}, "postmortem template content in " + empty + " is empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+			})
+			_, err := createPostmortemTemplate(context.Background(), c, tt.opts)
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestDeletePostmortemTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	require.NoError(t, deletePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID))
+	assert.Equal(t, http.MethodDelete, gotMethod)
+	assert.Equal(t, "/api/v0/postmortem_templates/"+testPostmortemTemplateUUID, gotPath)
+}
+
+func TestDeletePostmortemTemplateErrors(t *testing.T) {
+	t.Run("invalid UUID", func(t *testing.T) {
+		c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+		})
+		assert.ErrorContains(t, deletePostmortemTemplate(context.Background(), c, Scope{}, "Example template"), `invalid postmortem template UUID "Example template"`)
+	})
+	t.Run("not found", func(t *testing.T) {
+		c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			io.WriteString(w, `{"error": "Not found"}`)
+		})
+		assert.ErrorContains(t, deletePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID), "404")
+	})
 }

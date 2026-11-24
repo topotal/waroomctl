@@ -2,6 +2,7 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -107,4 +108,101 @@ func TestRunbookRulesValidation(t *testing.T) {
 
 	_, err = getRunbookRule(ctx, c, GetOptions{Scope: Scope{Service: "example-service"}}, "not-a-uuid")
 	assert.ErrorContains(t, err, `invalid runbook rule UUID "not-a-uuid"`)
+}
+
+func TestCreateRunbookRule(t *testing.T) {
+	for _, runbook := range []string{"default", "/default"} {
+		t.Run(runbook, func(t *testing.T) {
+			var gotMethod, gotPath string
+			var gotBody struct {
+				RunbookRule map[string]any `json:"runbook_rule"`
+			}
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusCreated)
+				io.WriteString(w, runbookRuleJSON("00000000-0000-0000-0000-000000000001", "^example"))
+			})
+
+			tbl, err := createRunbookRule(context.Background(), c, runbookRuleCreateOptions{
+				service: "example-service", pattern: "^example", target: "title", priority: 1, prioritySet: true, runbook: runbook,
+			})
+			require.NoError(t, err)
+
+			assert.Equal(t, http.MethodPost, gotMethod)
+			assert.Equal(t, "/api/v0/services/example-service/runbook_rules", gotPath)
+			assert.Equal(t, "^example", gotBody.RunbookRule["pattern"])
+			assert.Equal(t, "title", gotBody.RunbookRule["target"])
+			assert.EqualValues(t, 1, gotBody.RunbookRule["priority"])
+			assert.Equal(t, "/default", gotBody.RunbookRule["runbook_namespace"])
+			assert.Equal(t, runbookRuleHeaders, tbl.Headers)
+			require.Len(t, tbl.Rows, 1)
+			row := tbl.Rows[0]
+			assert.Equal(t, []string{"00000000-0000-0000-0000-000000000001", "^example", "title", "1", "/default"}, row[:5])
+			assert.NotEmpty(t, row[5], "CREATED")
+			assert.NotNil(t, tbl.Raw)
+		})
+	}
+}
+
+func TestCreateRunbookRuleValidation(t *testing.T) {
+	valid := runbookRuleCreateOptions{service: "example-service", pattern: "^example", target: "title", priority: 1, prioritySet: true, runbook: "/default"}
+	tests := []struct {
+		name    string
+		modify  func(o *runbookRuleCreateOptions)
+		wantErr string
+	}{
+		{"missing service", func(o *runbookRuleCreateOptions) { o.service = "" }, "--service is required for runbookrules"},
+		{"missing pattern", func(o *runbookRuleCreateOptions) { o.pattern = "" }, "--pattern is required for runbookrules"},
+		{"invalid target", func(o *runbookRuleCreateOptions) { o.target = "summary" }, `invalid --target "summary"`},
+		{"missing priority", func(o *runbookRuleCreateOptions) { o.prioritySet = false }, "--priority is required for runbookrules"},
+		{"negative priority", func(o *runbookRuleCreateOptions) { o.priority = -1 }, "invalid --priority -1"},
+		{"missing runbook", func(o *runbookRuleCreateOptions) { o.runbook = "" }, "--runbook is required for runbookrules"},
+		{"slash only runbook", func(o *runbookRuleCreateOptions) { o.runbook = "/" }, "--runbook is required for runbookrules"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+			})
+			o := valid
+			tt.modify(&o)
+			_, err := createRunbookRule(context.Background(), c, o)
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestDeleteRunbookRule(t *testing.T) {
+	const id = "00000000-0000-0000-0000-000000000001"
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	require.NoError(t, deleteRunbookRule(context.Background(), c, Scope{Service: "example-service"}, id))
+	assert.Equal(t, http.MethodDelete, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/runbook_rules/"+id, gotPath)
+}
+
+func TestDeleteRunbookRuleErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		scope   Scope
+		rule    string
+		wantErr string
+	}{
+		{"missing service", Scope{}, "00000000-0000-0000-0000-000000000001", "--service is required for runbookrules"},
+		{"invalid UUID", Scope{Service: "example-service"}, "not-a-uuid", `invalid runbook rule UUID "not-a-uuid"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+			})
+			assert.ErrorContains(t, deleteRunbookRule(context.Background(), c, tt.scope, tt.rule), tt.wantErr)
+		})
+	}
 }

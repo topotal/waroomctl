@@ -16,6 +16,8 @@ waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
 waroomctl edit label my-label --service my-service
 waroomctl delete label my-label --service my-service
+waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
+waroomctl delete runbookrule <uuid> --service my-service
 waroomctl get actionitems --incident <incident-uuid>
 waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
 waroomctl delete actionitem <uuid> --incident <incident-uuid>
@@ -110,9 +112,10 @@ Implications for work here:
 - `internal/config/` — config file load/save and validation.
 - `cmd/get.go` — `get RESOURCE [NAME]`. Scope flags (`-s/--service`, `--incident`) are shared by
   every resource, like kubectl's `-n`.
-- `cmd/create.go` — `create RESOURCE NAME`, built as one subcommand per resource (like
-  `kubectl create deployment`) so each shows only the flags its resource registers. Completion and
-  the error for unsupported resources list only resources with a `Create` func.
+- `cmd/create.go` — `create RESOURCE [NAME]`, built as one subcommand per resource (like
+  `kubectl create deployment`) so each shows only the flags its resource registers. NAME is
+  required unless the resource sets `CreateWithoutName`. Completion and the error for unsupported
+  resources list only resources with a `Create` func.
 - `cmd/delete.go` — `delete RESOURCE NAME`. Prints `<resource> "<name>" deleted` (the API returns
   no body, so `-o` does not apply). Completion and the error for unsupported resources list only
   resources with a `Delete` func.
@@ -170,7 +173,9 @@ entry holding the funcs below, and add it to `registry` in `resource.go`. Tests 
   `addServiceFlag` / `addIncidentFlag`, which bind to `s` so the verb can apply the context's
   service) and returns a closure calling `createXxx`. Validate required flags in `createXxx` before
   calling the API, using the shared helpers such as `requireService` (which gives
-  `--service is required for labels (or set a service in the context)`).
+  `--service is required for labels (or set a service in the context)`). When the API assigns the
+  item's key (e.g. runbook rules get a UUID), set `CreateWithoutName: true`: `create` then takes no
+  NAME and passes `""`, and the fields come from flags.
 - **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required and identifies one item;
   never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
 - **edit**: an `&Editor{Fetch: fetchXxxEdit, Update: updateXxx}`. `fetchXxxEdit(ctx, c, Scope, name)`

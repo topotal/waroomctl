@@ -10,6 +10,8 @@ waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
 waroomctl edit label my-label --service my-service
 waroomctl delete label my-label --service my-service
+waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
+waroomctl delete runbookrule <uuid> --service my-service
 waroomctl get actionitems --incident <incident-uuid>
 waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
 waroomctl delete actionitem <uuid> --incident <incident-uuid>

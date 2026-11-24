@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestResourcesHaveSingularAlias(t *testing.T) {
@@ -30,6 +31,25 @@ func TestLookup(t *testing.T) {
 	}
 	_, ok := Lookup("nope")
 	assert.False(t, ok)
+}
+
+func TestItemName(t *testing.T) {
+	item := Resource{Name: "labels", Aliases: []string{"label"}}
+	singleton := Resource{Name: "architecturecontexts", Aliases: []string{"architecturecontext"}, Singleton: true}
+
+	name, err := item.ItemName([]string{"x"})
+	require.NoError(t, err)
+	assert.Equal(t, "x", name)
+	_, err = item.ItemName(nil)
+	assert.EqualError(t, err, "NAME is required for labels")
+	_, err = item.ItemName([]string{"x", "y"})
+	assert.EqualError(t, err, "only one NAME is allowed, got 2")
+
+	name, err = singleton.ItemName(nil)
+	require.NoError(t, err)
+	assert.Empty(t, name)
+	_, err = singleton.ItemName([]string{"x"})
+	assert.EqualError(t, err, "architecturecontexts takes no NAME: there is only one per scope")
 }
 
 func TestBlobLines(t *testing.T) {

@@ -11,9 +11,10 @@ import (
 // architectureContexts is a singleton per service: `-s/--service` identifies
 // it and NAME is not used, so there is no Get.
 var architectureContexts = Resource{
-	Name:    "architecturecontexts",
-	Aliases: []string{"architecturecontext", "ac"},
-	List:    listArchitectureContexts,
+	Name:      "architecturecontexts",
+	Aliases:   []string{"architecturecontext", "ac"},
+	Singleton: true,
+	List:      listArchitectureContexts,
 }
 
 func listArchitectureContexts(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {

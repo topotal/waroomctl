@@ -69,13 +69,33 @@ type Resource struct {
 	// CreateWithoutName is true when the API assigns the item's key (e.g. a
 	// UUID), so `create` takes no NAME and passes "" to the CreateFunc.
 	CreateWithoutName bool
-	Delete            func(ctx context.Context, c *waroom.Client, s Scope, name string) error
-	Edit              *Editor
+	// Singleton is true when there is one item per scope (the organization or
+	// a service), so `delete` and `edit` take no NAME and pass "" to the funcs.
+	Singleton bool
+	Delete    func(ctx context.Context, c *waroom.Client, s Scope, name string) error
+	Edit      *Editor
 }
 
 // Singular returns the singular name.
 func (r Resource) Singular() string {
 	return r.Aliases[0]
+}
+
+// ItemName returns the NAME a verb acting on one item (`delete`, `edit`) got
+// in args, the arguments after RESOURCE: exactly one, or none for a
+// Singleton, which passes "".
+func (r Resource) ItemName(args []string) (string, error) {
+	switch {
+	case r.Singleton && len(args) > 0:
+		return "", fmt.Errorf("%s takes no NAME: there is only one per scope", r.Name)
+	case r.Singleton:
+		return "", nil
+	case len(args) == 0:
+		return "", fmt.Errorf("NAME is required for %s", r.Name)
+	case len(args) > 1:
+		return "", fmt.Errorf("only one NAME is allowed, got %d", len(args))
+	}
+	return args[0], nil
 }
 
 var registry = []Resource{

@@ -165,6 +165,7 @@ func TestEditCmdUnsupportedResource(t *testing.T) {
 	}{
 		{[]string{"users", "x"}, `editing users is not supported`},
 		{[]string{"nope", "x"}, `unknown resource "nope"`},
+		{[]string{"label"}, `NAME is required for labels`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.args[0], func(t *testing.T) {

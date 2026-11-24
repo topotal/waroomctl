@@ -104,7 +104,7 @@ switch between tenants with contexts.
 
 ## Editing resources
 
-`waroomctl edit RESOURCE NAME` works like `kubectl edit`: it opens the writable fields of the item
+`waroomctl edit RESOURCE [NAME]` works like `kubectl edit`: it opens the writable fields of the item
 as YAML in your editor and, when you save and close it, sends the fields you changed. The editor is
 `$WAROOMCTL_EDITOR`, then `$EDITOR`, then `vi`; it may include arguments (e.g. `code --wait`).
 Saving the file unchanged or empty cancels the edit. If the update fails, the editor reopens with

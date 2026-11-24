@@ -2,9 +2,11 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/pflag"
@@ -19,6 +21,7 @@ var runbooks = Resource{
 	Get:     getRunbook,
 	Create:  newCreateRunbook,
 	Delete:  deleteRunbook,
+	Edit:    &Editor{Fetch: fetchRunbookEdit, Update: updateRunbook},
 }
 
 var runbookHeaders = []string{"NAMESPACE", "CREATED", "UPDATED"}
@@ -93,4 +96,69 @@ func deleteRunbook(ctx context.Context, c *waroom.Client, _ Scope, name string) 
 		return fmt.Errorf("invalid runbook namespace %q", name)
 	}
 	return c.Runbooks.Delete(ctx, waroom.DeleteRunbookParams{Namespace: namespace})
+}
+
+// runbookNamespacePattern is the namespace format the API accepts.
+var runbookNamespacePattern = regexp.MustCompile(`^/[\w\-/]*$`)
+
+// runbookEdit is what `edit runbook` opens: the fields the update API takes.
+// Changing the namespace renames the runbook.
+type runbookEdit struct {
+	Namespace string `json:"namespace"`
+	Blob      string `json:"blob"`
+}
+
+func fetchRunbookEdit(ctx context.Context, c *waroom.Client, _ Scope, name string) (any, error) {
+	namespace := strings.TrimPrefix(name, "/")
+	if namespace == "" {
+		return nil, fmt.Errorf("invalid runbook namespace %q", name)
+	}
+	r, err := c.Runbooks.Get(ctx, waroom.GetRunbookParams{Namespace: namespace})
+	if err != nil {
+		return nil, err
+	}
+	return runbookEdit{Namespace: r.Namespace, Blob: r.Blob}, nil
+}
+
+// updateRunbook sends the fields that differ between orig and edited. The
+// edited namespace may omit the leading "/".
+func updateRunbook(ctx context.Context, c *waroom.Client, _ Scope, name string, orig, edited []byte) (printer.Table, error) {
+	namespace := strings.TrimPrefix(name, "/")
+	if namespace == "" {
+		return printer.Table{}, fmt.Errorf("invalid runbook namespace %q", name)
+	}
+	var before, after runbookEdit
+	if err := json.Unmarshal(orig, &before); err != nil {
+		return printer.Table{}, err
+	}
+	if err := decodeEdited(edited, &after); err != nil {
+		return printer.Table{}, err
+	}
+
+	var req waroom.UpdateRunbookReq
+	if ns := "/" + strings.TrimPrefix(after.Namespace, "/"); ns != before.Namespace {
+		if ns == "/" || !runbookNamespacePattern.MatchString(ns) {
+			return printer.Table{}, fmt.Errorf("invalid namespace %q: use letters, digits, _, - and / (e.g. /api-server/recovery)", after.Namespace)
+		}
+		req.Namespace.SetTo(ns)
+	}
+	if after.Blob != before.Blob {
+		// The API rejects a blank blob; removing the runbook is a delete.
+		if err := requireBlob(after.Blob, "delete runbook "+namespace); err != nil {
+			return printer.Table{}, err
+		}
+		req.Blob.SetTo(after.Blob)
+	}
+	if !req.Namespace.Set && !req.Blob.Set {
+		return printer.Table{}, ErrNoChanges
+	}
+	r, err := c.Runbooks.Update(ctx, req, waroom.UpdateRunbookParams{Namespace: namespace})
+	if err != nil {
+		return printer.Table{}, err
+	}
+	return printer.Table{
+		Headers: runbookHeaders,
+		Rows:    [][]string{{r.Namespace, formatOptTime(r.CreatedAt), formatOptTime(r.UpdatedAt)}},
+		Raw:     r,
+	}, nil
 }

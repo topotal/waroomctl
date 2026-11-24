@@ -256,7 +256,7 @@ func TestUpdatePostmortemTemplateErrors(t *testing.T) {
 	}{
 		{"invalid UUID", "not-a-uuid", orig, `invalid postmortem template UUID "not-a-uuid"`},
 		{"unknown field", testPostmortemTemplateUUID, `{"title": "Example template", "blob": "# Summary\n", "uuid": "x"}`, `unknown field "uuid"`},
-		{"blank blob", testPostmortemTemplateUUID, `{"title": "Example template", "blob": "  \n"}`, "blob must not be blank (to remove the template, run `waroomctl delete postmortemtemplate " + testPostmortemTemplateUUID + "`)"},
+		{"blank blob", testPostmortemTemplateUUID, `{"title": "Example template", "blob": "  \n"}`, "blob must not be blank (to remove it, run `waroomctl delete postmortemtemplate " + testPostmortemTemplateUUID + "`)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

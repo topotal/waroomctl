@@ -10,6 +10,7 @@ waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
 waroomctl edit label my-label --service my-service
 waroomctl edit postmortemdefaulttemplate
+waroomctl describe postmortemdefaulttemplate
 waroomctl delete label my-label --service my-service
 waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
 waroomctl delete runbookrule <uuid> --service my-service
@@ -19,6 +20,7 @@ waroomctl delete actionitem <uuid> --incident <incident-uuid>
 waroomctl create runbook my-runbook -f runbook.md
 waroomctl delete runbook my-runbook
 waroomctl create postmortemtemplate --title "Default" -f template.md
+waroomctl describe postmortemtemplate <uuid>
 waroomctl edit postmortemtemplate <uuid>
 waroomctl delete postmortemtemplate <uuid>
 waroomctl edit incidentdescriptiontemplate
@@ -113,6 +115,12 @@ as YAML in your editor and, when you save and close it, sends the fields you cha
 `$WAROOMCTL_EDITOR`, then `$EDITOR`, then `vi`; it may include arguments (e.g. `code --wait`).
 Saving the file unchanged or empty cancels the edit. If the update fails, the editor reopens with
 the error at the top; save it unchanged to give up (a copy of your changes is kept).
+
+## Describing resources
+
+`waroomctl describe RESOURCE [NAME]` works like `kubectl describe`: it shows one item in a
+human-readable form, including what `get` only previews, such as the full markdown of a template.
+Without NAME, it describes every item (e.g. `waroomctl describe postmortemtemplates`). Like `kubectl describe`, it has no `-o`; use `get -o json|yaml` for machine-readable output.
 
 ## Development
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/topotal/waroomctl/internal/printer"
 )
 
 func TestListPostmortemDefaultTemplates(t *testing.T) {
@@ -135,4 +136,20 @@ func TestUpdatePostmortemDefaultTemplateAPIError(t *testing.T) {
 	_, err := updatePostmortemDefaultTemplate(context.Background(), c, Scope{}, "",
 		[]byte(`{"blob": "a"}`), []byte(`{"blob": "b"}`))
 	assert.ErrorContains(t, err, "401")
+}
+
+func TestDescribePostmortemDefaultTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"blob": "# Summary\n\n## Timeline\n"}`)
+	})
+
+	d, err := describePostmortemDefaultTemplate(context.Background(), c, Scope{}, "")
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/postmortem_template", gotPath)
+	assert.Equal(t, printer.Description{{Name: "Blob", Value: "# Summary\n\n## Timeline\n", Block: true}}, d)
 }

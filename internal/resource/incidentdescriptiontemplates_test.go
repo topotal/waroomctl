@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/topotal/waroomctl/internal/printer"
 )
 
 func TestListIncidentDescriptionTemplates(t *testing.T) {
@@ -157,4 +158,20 @@ func TestDeleteIncidentDescriptionTemplateAPIError(t *testing.T) {
 	})
 
 	assert.ErrorContains(t, deleteIncidentDescriptionTemplate(context.Background(), c, Scope{}, ""), "Pro plan required")
+}
+
+func TestDescribeIncidentDescriptionTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"blob": "## Impact\n\n## Cause\n"}`)
+	})
+
+	d, err := describeIncidentDescriptionTemplate(context.Background(), c, Scope{}, "")
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/incident_description_template", gotPath)
+	assert.Equal(t, printer.Description{{Name: "Blob", Value: "## Impact\n\n## Cause\n", Block: true}}, d)
 }

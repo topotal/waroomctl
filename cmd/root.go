@@ -71,6 +71,7 @@ Examples:
   waroomctl create label my-label --service my-service --color "#ff0000"
   waroomctl edit label my-label --service my-service
   waroomctl edit postmortemdefaulttemplate
+  waroomctl describe postmortemdefaulttemplate
   waroomctl delete label my-label --service my-service
   waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
   waroomctl delete runbookrule <uuid> --service my-service
@@ -80,6 +81,7 @@ Examples:
   waroomctl create runbook my-runbook -f runbook.md
   waroomctl delete runbook my-runbook
   waroomctl create postmortemtemplate --title "Default" -f template.md
+  waroomctl describe postmortemtemplate <uuid>
   waroomctl edit postmortemtemplate <uuid>
   waroomctl delete postmortemtemplate <uuid>
   waroomctl edit incidentdescriptiontemplate

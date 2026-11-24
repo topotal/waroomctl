@@ -16,6 +16,7 @@ waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
 waroomctl edit label my-label --service my-service
 waroomctl edit postmortemdefaulttemplate
+waroomctl describe postmortemdefaulttemplate
 waroomctl delete label my-label --service my-service
 waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
 waroomctl delete runbookrule <uuid> --service my-service
@@ -25,6 +26,7 @@ waroomctl delete actionitem <uuid> --incident <incident-uuid>
 waroomctl create runbook my-runbook -f runbook.md
 waroomctl delete runbook my-runbook
 waroomctl create postmortemtemplate --title "Default" -f template.md
+waroomctl describe postmortemtemplate <uuid>
 waroomctl edit postmortemtemplate <uuid>
 waroomctl delete postmortemtemplate <uuid>
 waroomctl edit incidentdescriptiontemplate
@@ -132,13 +134,21 @@ Implications for work here:
   `Singleton`. Prints `<resource> "<name>" edited` in table mode and
   the updated object with `-o json|yaml`. Completion and the error for unsupported resources list
   only resources with an `Edit`.
+- `cmd/describe.go` — `describe RESOURCE [NAME]`, like `kubectl describe`: prints one item through
+  `printer.PrintDescription`, including fields `get` only previews (e.g. a template's full markdown).
+  Without NAME it describes every item (`printer.PrintDescriptions`) when the resource has
+  `DescribeAll`, like `kubectl describe pods`, and NAME is required otherwise; a `Singleton` takes
+  no NAME. Like kubectl, it has no `-o`; `-o json|yaml` is an error pointing to `get`. Completion and the error for unsupported resources list only
+  resources with a `Describe` func.
 - `internal/editor/` — launches the editor command through the shell.
 - `internal/resource/` — the resource registry (`resource.go`: `Resource`, `Lookup`, `All`, shared
   option types and helpers) and one file per resource holding its registry entry and its list /
-  get / create / delete / edit funcs (e.g. `actionitems.go`).
+  get / create / delete / edit / describe funcs (e.g. `actionitems.go`).
 - `internal/printer/` — renders a `printer.Table` as `table`, `json` or `yaml`. `Table.Raw` holds the
   full API response, which json/yaml print; the table columns are only for `table` output. YAML goes
   through JSON so the API's json tags decide field names.
+  `printer.PrintDescription` prints a `printer.Description` (`Name:  value` lines, plus `Block`
+  fields such as a markdown blob as sections printed as is) for `describe`.
 
 ### Code layout: follow kubectl, split by resource
 
@@ -152,7 +162,7 @@ one deliberate difference: resource logic lives per resource, not per verb.
   variables > current context > defaults) and building the `*waroom.Client` happen in one place,
   `internal/clientutil/`. Verbs never read env vars or config files themselves.
 - **Printers**: `internal/printer/` (kubectl's cli-runtime printers). Verbs hand it a
-  `printer.Table`; they do not format output themselves.
+  `printer.Table` (or a `printer.Description` for `describe`); they do not format output themselves.
 - **Resources**: kubectl's verbs are generic because every Kubernetes resource has the same REST
   shape. Waroom's API differs per resource, so each resource needs its own code. The registry
   (names, aliases, one func per verb, nil when unsupported) and the per-resource funcs live in
@@ -175,6 +185,13 @@ entry holding the funcs below, and add it to `registry` in `resource.go`. Tests 
 - **get**: `listXxx(ctx, c, GetOptions)` (and `getXxx(ctx, c, GetOptions, name)` if the API
   supports it) returning a `printer.Table` with `Headers`, `Rows` and `Raw`. Use `optPage` for
   paging params and `formatTime` / `formatOptTime` for timestamps.
+- **describe**: add it together with `get` when the `get` table cannot show what a user reads the
+  item for: a markdown blob or other long text that `get` only previews (`blobPreview`) or leaves
+  out. `describeXxx(ctx, c, Scope, name)` returns a `printer.Description`: the same identifying
+  fields as the `get` columns (`formatTime` for timestamps), then the long text in full as a `Block`
+  field (`blobField` for a markdown blob). NAME is parsed and validated like `get`'s. For a
+  non-singleton, also set `DescribeAll` (`describeAllXxx(ctx, c, Scope)`) so `describe` without NAME
+  shows every item; read all pages of List (see `describeAllPostmortemTemplates`).
 - **create**: `createXxx(ctx, c, xxxCreateOptions, name)` returning the created object as a
   `printer.Table` (same columns as its `get`, `Raw` set to the response), plus
   `newCreateXxx(fs, s) CreateFunc` that registers the resource's flags (scope flags through
@@ -186,7 +203,8 @@ entry holding the funcs below, and add it to `registry` in `resource.go`. Tests 
   NAME and passes `""`, and the fields come from flags.
 - **Singletons**: when there is one item per scope (per service, like incident document templates,
   or per organization, like the incident description template), set `Singleton: true`. `get` lists
-  it without NAME, and `delete` / `edit` take no NAME and pass `""`; the scope flags identify it.
+  it without NAME, and `delete` / `edit` / `describe` take no NAME and pass `""`; the scope flags
+  identify it.
 - **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required (unless `Singleton`) and
   identifies one item; never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
 - **edit**: an `&Editor{Fetch: fetchXxxEdit, Update: updateXxx}`. `fetchXxxEdit(ctx, c, Scope, name)`

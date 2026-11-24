@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/topotal/waroomctl/internal/printer"
 )
 
 func TestListIncidentDocumentTemplates(t *testing.T) {
@@ -142,4 +143,31 @@ func TestUpdateIncidentDocumentTemplateErrors(t *testing.T) {
 			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
+}
+
+func TestDescribeIncidentDocumentTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"blob": "# Example template\n"}`)
+	})
+
+	d, err := describeIncidentDocumentTemplate(context.Background(), c, Scope{Service: "example-service"}, "")
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/incident_document_template", gotPath)
+	assert.Equal(t, printer.Description{
+		{Name: "Service", Value: "example-service"},
+		{Name: "Blob", Value: "# Example template\n", Block: true},
+	}, d)
+}
+
+func TestDescribeIncidentDocumentTemplateRequiresService(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+	})
+	_, err := describeIncidentDocumentTemplate(context.Background(), c, Scope{}, "")
+	assert.ErrorContains(t, err, "--service is required for incidentdocumenttemplates")
 }

@@ -18,6 +18,7 @@ var incidentDocumentTemplates = Resource{
 	List:      listIncidentDocumentTemplates,
 	Delete:    deleteIncidentDocumentTemplate,
 	Edit:      &Editor{Fetch: fetchIncidentDocumentTemplateEdit, Update: updateIncidentDocumentTemplate},
+	Describe:  describeIncidentDocumentTemplate,
 }
 
 // incidentDocumentTemplateTable is the template of service as `get` shows it.
@@ -92,4 +93,15 @@ func updateIncidentDocumentTemplate(ctx context.Context, c *waroom.Client, s Sco
 		return printer.Table{}, err
 	}
 	return incidentDocumentTemplateTable(s.Service, tpl.Blob, tpl), nil
+}
+
+func describeIncidentDocumentTemplate(ctx context.Context, c *waroom.Client, s Scope, _ string) (printer.Description, error) {
+	if err := requireService("incidentdocumenttemplates", s.Service); err != nil {
+		return nil, err
+	}
+	tpl, err := c.Services.GetIncidentDocumentTemplate(ctx, waroom.GetIncidentDocumentTemplateParams{Name: s.Service})
+	if err != nil {
+		return nil, err
+	}
+	return printer.Description{{Name: "Service", Value: s.Service}, blobField(tpl.Blob)}, nil
 }

@@ -3,15 +3,18 @@ package resource
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/topotal/waroomctl/internal/printer"
 )
 
 const testPostmortemTemplateUUID = "00000000-0000-0000-0000-000000000010"
@@ -264,4 +267,68 @@ func TestUpdatePostmortemTemplateErrors(t *testing.T) {
 
 	_, err := updatePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID, []byte(orig), []byte(orig))
 	assert.ErrorIs(t, err, ErrNoChanges)
+}
+
+func TestDescribePostmortemTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"postmortem_template": `+postmortemTemplateJSON+`}`)
+	})
+
+	d, err := describePostmortemTemplate(context.Background(), c, Scope{}, testPostmortemTemplateUUID)
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/postmortem_templates/"+testPostmortemTemplateUUID, gotPath)
+	assert.Equal(t, printer.Description{
+		{Name: "UUID", Value: testPostmortemTemplateUUID},
+		{Name: "Title", Value: "Example template"},
+		{Name: "Created", Value: formatTime(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))},
+		{Name: "Updated", Value: formatTime(time.Date(2025, 1, 2, 0, 0, 0, 0, time.UTC))},
+		{Name: "Blob", Value: "# Summary\n", Block: true},
+	}, d)
+}
+
+func TestDescribePostmortemTemplateInvalidUUID(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+	})
+
+	_, err := describePostmortemTemplate(context.Background(), c, Scope{}, "not-a-uuid")
+	assert.ErrorContains(t, err, `invalid postmortem template UUID "not-a-uuid"`)
+}
+
+func TestDescribeAllPostmortemTemplates(t *testing.T) {
+	item := func(i int) string {
+		return fmt.Sprintf(`{"uuid": "00000000-0000-0000-0000-%012d", "title": "T%d", "blob": "# T%d\n", "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T00:00:00Z"}`, i, i, i)
+	}
+	page := func(from, n int) string {
+		var items []string
+		for i := from; i < from+n; i++ {
+			items = append(items, item(i))
+		}
+		return `{"postmortem_templates": [` + strings.Join(items, ",") + `], "response_metadata": {"current_page": 1, "next_page": null, "prev_page": null, "total_pages": 1, "total_count": 0}}`
+	}
+	var gotQueries []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/v0/postmortem_templates", r.URL.Path)
+		gotQueries = append(gotQueries, r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		// A full first page, then a short second one ends the paging.
+		if r.URL.Query().Get("page") == "1" {
+			io.WriteString(w, page(0, 100))
+			return
+		}
+		io.WriteString(w, page(100, 2))
+	})
+
+	ds, err := describeAllPostmortemTemplates(context.Background(), c, Scope{})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"page=1&per_page=100", "page=2&per_page=100"}, gotQueries)
+	require.Len(t, ds, 102)
+	assert.Equal(t, printer.Field{Name: "Title", Value: "T101"}, ds[101][1])
+	assert.Equal(t, printer.Field{Name: "Blob", Value: "# T101\n", Block: true}, ds[101][4])
 }

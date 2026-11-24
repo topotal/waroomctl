@@ -18,6 +18,7 @@ var postmortemDefaultTemplates = Resource{
 	Singleton: true,
 	List:      listPostmortemDefaultTemplates,
 	Edit:      &Editor{Fetch: fetchPostmortemDefaultTemplateEdit, Update: updatePostmortemDefaultTemplate},
+	Describe:  describePostmortemDefaultTemplate,
 }
 
 var postmortemDefaultTemplateHeaders = []string{"LINES", "PREVIEW"}
@@ -78,4 +79,12 @@ func updatePostmortemDefaultTemplate(ctx context.Context, c *waroom.Client, _ Sc
 		Rows:    [][]string{postmortemDefaultTemplateRow(tmpl.Blob)},
 		Raw:     tmpl,
 	}, nil
+}
+
+func describePostmortemDefaultTemplate(ctx context.Context, c *waroom.Client, _ Scope, _ string) (printer.Description, error) {
+	tmpl, err := c.Postmortems.GetTemplate(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return printer.Description{blobField(tmpl.Blob)}, nil
 }

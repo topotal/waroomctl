@@ -51,8 +51,8 @@ type Editor struct {
 }
 
 // Resource describes one kind and what each verb does with it. Get, Create,
-// Delete and Edit are nil when waroomctl cannot do that with the kind; Get may
-// scan List when the API has no single-item endpoint.
+// Delete, Edit and Describe are nil when waroomctl cannot do that with the
+// kind; Get may scan List when the API has no single-item endpoint.
 type Resource struct {
 	// Name is the plural canonical name.
 	Name string
@@ -70,10 +70,17 @@ type Resource struct {
 	// UUID), so `create` takes no NAME and passes "" to the CreateFunc.
 	CreateWithoutName bool
 	// Singleton is true when there is one item per scope (the organization or
-	// a service), so `delete` and `edit` take no NAME and pass "" to the funcs.
+	// a service), so `delete`, `edit` and `describe` take no NAME and pass ""
+	// to the funcs.
 	Singleton bool
 	Delete    func(ctx context.Context, c *waroom.Client, s Scope, name string) error
 	Edit      *Editor
+	// Describe returns the detailed view of one item, such as a template's
+	// full markdown, which `get` only previews.
+	Describe func(ctx context.Context, c *waroom.Client, s Scope, name string) (printer.Description, error)
+	// DescribeAll describes every item in the scope, for `describe` without
+	// NAME. It is nil when NAME is required; a Singleton never uses it.
+	DescribeAll func(ctx context.Context, c *waroom.Client, s Scope) ([]printer.Description, error)
 }
 
 // Singular returns the singular name.
@@ -81,9 +88,9 @@ func (r Resource) Singular() string {
 	return r.Aliases[0]
 }
 
-// ItemName returns the NAME a verb acting on one item (`delete`, `edit`) got
-// in args, the arguments after RESOURCE: exactly one, or none for a
-// Singleton, which passes "".
+// ItemName returns the NAME a verb acting on one item (`delete`, `edit`,
+// `describe`) got in args, the arguments after RESOURCE: exactly one, or none
+// for a Singleton, which passes "".
 func (r Resource) ItemName(args []string) (string, error) {
 	switch {
 	case r.Singleton && len(args) > 0:
@@ -135,6 +142,11 @@ func Lookup(name string) (Resource, bool) {
 		}
 	}
 	return Resource{}, false
+}
+
+// blobField is the Describe field holding a markdown blob in full.
+func blobField(blob string) printer.Field {
+	return printer.Field{Name: "Blob", Value: blob, Block: true}
 }
 
 // AddScopeFlags registers the scope flags shared by every resource of a verb,

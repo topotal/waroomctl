@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/pflag"
@@ -26,6 +27,8 @@ var postmortemTemplates = Resource{
 	CreateWithoutName: true,
 	Delete:            deletePostmortemTemplate,
 	Edit:              &Editor{Fetch: fetchPostmortemTemplateEdit, Update: updatePostmortemTemplate},
+	Describe:          describePostmortemTemplate,
+	DescribeAll:       describeAllPostmortemTemplates,
 }
 
 // postmortemTemplateHeaders leave out the markdown blob; -o json|yaml prints it.
@@ -177,4 +180,52 @@ func updatePostmortemTemplate(ctx context.Context, c *waroom.Client, _ Scope, na
 		Rows:    [][]string{{p.UUID.String(), title, formatTime(p.CreatedAt), formatTime(p.UpdatedAt)}},
 		Raw:     p,
 	}, nil
+}
+
+func describePostmortemTemplate(ctx context.Context, c *waroom.Client, _ Scope, name string) (printer.Description, error) {
+	id, err := uuid.Parse(name)
+	if err != nil {
+		return nil, fmt.Errorf("invalid postmortem template UUID %q: %w", name, err)
+	}
+	p, err := c.PostmortemTemplates.Get(ctx, waroom.GetPostmortemTemplateByUuidParams{UUID: id})
+	if err != nil {
+		return nil, err
+	}
+	return postmortemTemplateDescription(p.UUID, p.Title, p.CreatedAt, p.UpdatedAt, p.Blob), nil
+}
+
+// describePostmortemTemplatesPerPage is the API's maximum per_page, so
+// describing every template takes as few requests as possible.
+const describePostmortemTemplatesPerPage = 100
+
+// describeAllPostmortemTemplates describes every template, reading all pages
+// of List, which returns the blobs too.
+func describeAllPostmortemTemplates(ctx context.Context, c *waroom.Client, _ Scope) ([]printer.Description, error) {
+	var ds []printer.Description
+	for page := 1; ; page++ {
+		items, err := c.PostmortemTemplates.List(ctx, waroom.ListPostmortemTemplatesParams{
+			Page:    waroom.NewOptInt(page),
+			PerPage: waroom.NewOptInt(describePostmortemTemplatesPerPage),
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range items {
+			ds = append(ds, postmortemTemplateDescription(p.UUID, p.Title, p.CreatedAt, p.UpdatedAt, p.Blob))
+		}
+		if len(items) < describePostmortemTemplatesPerPage {
+			return ds, nil
+		}
+	}
+}
+
+func postmortemTemplateDescription(id uuid.UUID, title waroom.OptNilString, created, updated time.Time, blob string) printer.Description {
+	t, _ := title.Get()
+	return printer.Description{
+		{Name: "UUID", Value: id.String()},
+		{Name: "Title", Value: t},
+		{Name: "Created", Value: formatTime(created)},
+		{Name: "Updated", Value: formatTime(updated)},
+		blobField(blob),
+	}
 }

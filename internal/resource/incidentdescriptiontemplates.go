@@ -18,6 +18,7 @@ var incidentDescriptionTemplates = Resource{
 	List:      listIncidentDescriptionTemplates,
 	Delete:    deleteIncidentDescriptionTemplate,
 	Edit:      &Editor{Fetch: fetchIncidentDescriptionTemplateEdit, Update: updateIncidentDescriptionTemplate},
+	Describe:  describeIncidentDescriptionTemplate,
 }
 
 var incidentDescriptionTemplateHeaders = []string{"LINES", "PREVIEW"}
@@ -80,4 +81,12 @@ func updateIncidentDescriptionTemplate(ctx context.Context, c *waroom.Client, _ 
 
 func deleteIncidentDescriptionTemplate(ctx context.Context, c *waroom.Client, _ Scope, _ string) error {
 	return c.IncidentDescriptionTemplate.Delete(ctx)
+}
+
+func describeIncidentDescriptionTemplate(ctx context.Context, c *waroom.Client, _ Scope, _ string) (printer.Description, error) {
+	tmpl, err := c.IncidentDescriptionTemplate.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return printer.Description{blobField(tmpl.Blob)}, nil
 }

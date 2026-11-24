@@ -71,7 +71,7 @@ Then continue without waiting.
 - Read the issue's "Client methods", "Usage" and "Implementation notes".
 - In the `source` directory printed by the script, read `waroom/<service>.go` and the related types in `waroom/types.go` (request/response structs, params, `Opt*` types) for every method. Follow `gen.*` aliases into `internal/ogen` when field details are needed.
 - Decide the command shape: NAME (natural key) and how it is parsed, required scope flags, flags for request fields, and the table columns. Reuse kubectl flag names (AGENTS.md). Keep table columns short and consistent with the other resources; `Raw` holds the full response.
-- For `get`, decide whether the resource also needs `describe` (AGENTS.md "Adding a resource" → describe: a markdown blob or other long text the table can only preview or leave out). Add it in the same PR even when the issue's notes do not ask for it, and say so to the user.
+- Decide whether the resource also needs `describe` (AGENTS.md "Adding a resource" → describe: a markdown blob or other long text the table can only preview or leave out). For `get`, it goes with the new `get`. For any other verb on an existing resource that has `get` but lacks a `describe` it needs (the script's registry list shows the resource without `describe`), add the missing `describe` too. Add it in the same PR even when the issue's notes do not ask for it, and say so to the user.
 - If there is a real design choice (e.g. flags vs `-f`, which fields go in the table, how a new verb behaves without NAME), state your choice and its reason to the user before writing code. Ask only when the issue's notes, AGENTS.md and the API leave it genuinely open.
 
 ## 3. Implement
@@ -79,7 +79,7 @@ Then continue without waiting.
 - **Resource registry**: follow AGENTS.md "Adding a resource". Each resource lives in `internal/resource/<resource>.go` (its `Resource` entry plus its funcs) and is listed in `registry` in `internal/resource/resource.go`, shared by every verb. For a new verb on an existing resource, add the verb's func field to `resource.Resource` (nil when unsupported) instead of creating a second registry.
 - **New verb** (not in the script's verb list): add `cmd/<verb>.go` modeled on `newGetCmd` / `newDeleteCmd` — `Use: "<verb> RESOURCE [NAME]"`, `resource.Lookup`, an error naming the available resources, `ValidArgsFunction` that completes only resources supporting the verb, and `rootCmd.AddCommand` in `init`. Scope flags come from `resource.AddScopeFlags`; a verb that takes request fields (like `create`) lets each resource register its own flags instead of growing a shared options struct.
 - **get**: write `listXxx` / `getXxx` returning `printer.Table{Headers, Rows, Raw}`. Use `optPage` for paging and `formatTime` / `formatOptTime` for timestamps. Parse UUIDs with `uuid.Parse` and wrap the error like `getIncident`.
-- **describe** (with `get`, when step 2 decided so): write `describeXxx` returning a `printer.Description` and set `Describe` in the registry entry; follow AGENTS.md and the template resources (e.g. `describePostmortemTemplate`).
+- **describe** (when step 2 decided so): write `describeXxx` returning a `printer.Description` and set `Describe` in the registry entry; follow AGENTS.md and the template resources (e.g. `describePostmortemTemplate`).
 - **State-changing verbs**: print the result through `printer.Print` (the created / updated object, so `-o json|yaml` works). For `delete`, print a kubectl-style `<resource> "<name>" deleted` line in table mode. Require NAME for `delete` / `edit`; never delete "all".
 - Required scope flags error like `--service is required for labels`.
 - Errors are returned (cobra prints them to stderr with a non-zero exit); do not `os.Exit` from commands.
@@ -108,8 +108,9 @@ Run only if the user agreed in step 0, and rerun the connectivity check first (i
 
 For a service-scoped resource, pass `-s "$SERVICE"` explicitly to every command, including cleanup. Never rely on the context's service: it applies silently and can change between the create and the later get / delete, so test objects could land in, or be looked up in, the wrong service.
 
-- `get`: run the list (and single-item) form with the default table and `-o json`, and check the output looks right. If `describe` was added, run it too and check the long text is printed in full.
+- `get`: run the list (and single-item) form with the default table and `-o json`, and check the output looks right.
 - State-changing verbs (only if the user allowed it): create a `waroomctl-test-<random>` object, check it with `get`, change / delete it, and confirm the result. Clean up everything you created; if the resource has no delete in waroomctl, use the client method from a throwaway `go run` program in the scratchpad or tell the user exactly what to delete by hand.
+- `describe` (whenever it was added, for any verb): run the single-item form and, with `DescribeAll`, the form without NAME, and check the long text is printed in full.
 - Use `--debug` only when diagnosing; it dumps requests including headers.
 
 If the check is `NG` or the user declined, say the live check was skipped.

@@ -165,9 +165,9 @@ func requireService(resource, service string) error {
 	return nil
 }
 
-// requireBlob returns the error every template edit gives for a blank blob,
+// requireBlob returns the error every blob edit gives for a blank blob,
 // which the API rejects. deleteCmd is the waroomctl command that removes the
-// template instead (e.g. "delete postmortemtemplate <uuid>"), or "" when waroomctl
+// item instead (e.g. "delete postmortemtemplate <uuid>"), or "" when waroomctl
 // cannot delete it.
 func requireBlob(blob, deleteCmd string) error {
 	if strings.TrimSpace(blob) != "" {
@@ -176,7 +176,7 @@ func requireBlob(blob, deleteCmd string) error {
 	if deleteCmd == "" {
 		return errors.New("blob must not be blank")
 	}
-	return fmt.Errorf("blob must not be blank (to remove the template, run `waroomctl %s`)", deleteCmd)
+	return fmt.Errorf("blob must not be blank (to remove it, run `waroomctl %s`)", deleteCmd)
 }
 
 func addServiceFlag(fs *pflag.FlagSet, s *Scope) {

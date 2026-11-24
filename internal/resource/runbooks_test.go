@@ -119,3 +119,92 @@ func TestDeleteRunbookErrors(t *testing.T) {
 		assert.ErrorContains(t, deleteRunbook(context.Background(), c, Scope{}, "missing"), "404")
 	})
 }
+
+const runbookJSON = `{"runbook": {
+	"namespace": "/example/recovery",
+	"blob": "# Example\n",
+	"created_at": "2025-01-01T00:00:00Z",
+	"updated_at": "2025-01-02T00:00:00Z"
+}}`
+
+func TestFetchRunbookEdit(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, runbookJSON)
+	})
+
+	got, err := fetchRunbookEdit(context.Background(), c, Scope{}, "/example/recovery")
+	require.NoError(t, err)
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/runbooks/example/recovery", gotPath)
+	assert.Equal(t, runbookEdit{Namespace: "/example/recovery", Blob: "# Example\n"}, got)
+}
+
+func TestUpdateRunbook(t *testing.T) {
+	const orig = `{"namespace": "/example/recovery", "blob": "# Example\n"}`
+	tests := []struct {
+		name     string
+		arg      string
+		edited   string
+		wantBody string
+	}{
+		{"blob", "example/recovery", `{"namespace": "/example/recovery", "blob": "# Example\n\n## Steps\n"}`, `{"runbook": {"blob": "# Example\n\n## Steps\n"}}`},
+		{"namespace", "/example/recovery", `{"namespace": "/example/restore", "blob": "# Example\n"}`, `{"runbook": {"namespace": "/example/restore"}}`},
+		{"namespace without slash", "example/recovery", `{"namespace": "example/restore", "blob": "# Example\n"}`, `{"runbook": {"namespace": "/example/restore"}}`},
+		{"both", "example/recovery", `{"namespace": "/example/restore", "blob": "# Restore\n"}`, `{"runbook": {"namespace": "/example/restore", "blob": "# Restore\n"}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotPath, gotBody string
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				b, _ := io.ReadAll(r.Body)
+				gotBody = string(b)
+				w.Header().Set("Content-Type", "application/json")
+				io.WriteString(w, runbookJSON)
+			})
+
+			tbl, err := updateRunbook(context.Background(), c, Scope{}, tt.arg, []byte(orig), []byte(tt.edited))
+			require.NoError(t, err)
+			assert.Equal(t, http.MethodPatch, gotMethod)
+			assert.Equal(t, "/api/v0/runbooks/example/recovery", gotPath)
+			assert.JSONEq(t, tt.wantBody, gotBody)
+			assert.Equal(t, []string{"NAMESPACE", "CREATED", "UPDATED"}, tbl.Headers)
+			require.Len(t, tbl.Rows, 1)
+			assert.Equal(t, "/example/recovery", tbl.Rows[0][0])
+			assert.NotNil(t, tbl.Raw)
+		})
+	}
+}
+
+func TestUpdateRunbookErrors(t *testing.T) {
+	const orig = `{"namespace": "/example/recovery", "blob": "# Example\n"}`
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+	})
+	tests := []struct {
+		name    string
+		arg     string
+		edited  string
+		wantErr string
+	}{
+		{"empty name", "/", orig, `invalid runbook namespace "/"`},
+		{"unknown field", "example/recovery", `{"namespace": "/example/recovery", "blob": "# Example\n", "created_at": "x"}`, `unknown field "created_at"`},
+		{"blank namespace", "example/recovery", `{"namespace": "", "blob": "# Example\n"}`, `invalid namespace ""`},
+		{"invalid namespace", "example/recovery", `{"namespace": "/example recovery", "blob": "# Example\n"}`, `invalid namespace "/example recovery"`},
+		{"blank blob", "example/recovery", `{"namespace": "/example/recovery", "blob": " \n"}`, "blob must not be blank (to remove it, run `waroomctl delete runbook example/recovery`)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := updateRunbook(context.Background(), c, Scope{}, tt.arg, []byte(orig), []byte(tt.edited))
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+
+	_, err := updateRunbook(context.Background(), c, Scope{}, "example/recovery", []byte(orig), []byte(orig))
+	assert.ErrorIs(t, err, ErrNoChanges)
+	_, err = updateRunbook(context.Background(), c, Scope{}, "example/recovery", []byte(orig), []byte(`{"namespace": "example/recovery", "blob": "# Example\n"}`))
+	assert.ErrorIs(t, err, ErrNoChanges, "a namespace without the leading slash is unchanged")
+}

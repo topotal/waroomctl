@@ -107,8 +107,8 @@ func TestUpdateIncidentDescriptionTemplateErrors(t *testing.T) {
 	}{
 		{name: "no changes", edited: `{"blob": "## Summary\n"}`, wantErr: ErrNoChanges},
 		{name: "unknown field", edited: `{"blob": "x", "title": "x"}`, wantMsg: `unknown field "title"`},
-		{name: "empty", edited: `{"blob": ""}`, wantMsg: "blob must not be blank (to remove the template, run `waroomctl delete incidentdescriptiontemplate`)"},
-		{name: "blank", edited: `{"blob": " \n"}`, wantMsg: "blob must not be blank (to remove the template, run `waroomctl delete incidentdescriptiontemplate`)"},
+		{name: "empty", edited: `{"blob": ""}`, wantMsg: "blob must not be blank (to remove it, run `waroomctl delete incidentdescriptiontemplate`)"},
+		{name: "blank", edited: `{"blob": " \n"}`, wantMsg: "blob must not be blank (to remove it, run `waroomctl delete incidentdescriptiontemplate`)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

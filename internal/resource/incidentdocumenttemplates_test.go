@@ -127,7 +127,7 @@ func TestUpdateIncidentDocumentTemplateErrors(t *testing.T) {
 	}{
 		{"no service", "", `{"blob": "x"}`, "--service is required for incidentdocumenttemplates", false},
 		{"unknown field", "example-service", `{"blob": "x", "title": "x"}`, `unknown field "title"`, false},
-		{"empty blob", "example-service", `{"blob": "  \n"}`, "blob must not be blank (to remove the template, run `waroomctl delete incidentdocumenttemplate --service example-service`)", false},
+		{"empty blob", "example-service", `{"blob": "  \n"}`, "blob must not be blank (to remove it, run `waroomctl delete incidentdocumenttemplate --service example-service`)", false},
 		{"unchanged", "example-service", orig, "", true},
 	}
 	for _, tt := range tests {

@@ -15,13 +15,15 @@ import (
 )
 
 var runbooks = Resource{
-	Name:    "runbooks",
-	Aliases: []string{"runbook", "rb"},
-	List:    listRunbooks,
-	Get:     getRunbook,
-	Create:  newCreateRunbook,
-	Delete:  deleteRunbook,
-	Edit:    &Editor{Fetch: fetchRunbookEdit, Update: updateRunbook},
+	Name:        "runbooks",
+	Aliases:     []string{"runbook", "rb"},
+	List:        listRunbooks,
+	Get:         getRunbook,
+	Create:      newCreateRunbook,
+	Delete:      deleteRunbook,
+	Edit:        &Editor{Fetch: fetchRunbookEdit, Update: updateRunbook},
+	Describe:    describeRunbook,
+	DescribeAll: describeAllRunbooks,
 }
 
 var runbookHeaders = []string{"NAMESPACE", "CREATED", "UPDATED"}
@@ -161,4 +163,50 @@ func updateRunbook(ctx context.Context, c *waroom.Client, _ Scope, name string, 
 		Rows:    [][]string{{r.Namespace, formatOptTime(r.CreatedAt), formatOptTime(r.UpdatedAt)}},
 		Raw:     r,
 	}, nil
+}
+
+func describeRunbook(ctx context.Context, c *waroom.Client, _ Scope, name string) (printer.Description, error) {
+	namespace := strings.TrimPrefix(name, "/")
+	if namespace == "" {
+		return nil, fmt.Errorf("invalid runbook namespace %q", name)
+	}
+	r, err := c.Runbooks.Get(ctx, waroom.GetRunbookParams{Namespace: namespace})
+	if err != nil {
+		return nil, err
+	}
+	return runbookDescription(r.Namespace, r.CreatedAt, r.UpdatedAt, r.Blob), nil
+}
+
+// describeRunbooksPerPage is the API's maximum per_page, so describing every
+// runbook takes as few requests as possible.
+const describeRunbooksPerPage = 100
+
+// describeAllRunbooks describes every runbook, reading all pages of List,
+// which returns the blobs too.
+func describeAllRunbooks(ctx context.Context, c *waroom.Client, _ Scope) ([]printer.Description, error) {
+	var ds []printer.Description
+	for page := 1; ; page++ {
+		items, err := c.Runbooks.List(ctx, waroom.ListRunbooksParams{
+			Page:    waroom.NewOptInt(page),
+			PerPage: waroom.NewOptInt(describeRunbooksPerPage),
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range items {
+			ds = append(ds, runbookDescription(r.Namespace, r.CreatedAt, r.UpdatedAt, r.Blob))
+		}
+		if len(items) < describeRunbooksPerPage {
+			return ds, nil
+		}
+	}
+}
+
+func runbookDescription(namespace string, created, updated waroom.OptDateTime, blob string) printer.Description {
+	return printer.Description{
+		{Name: "Namespace", Value: namespace},
+		{Name: "Created", Value: formatOptTime(created)},
+		{Name: "Updated", Value: formatOptTime(updated)},
+		blobField(blob),
+	}
 }

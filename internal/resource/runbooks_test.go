@@ -2,15 +2,18 @@ package resource
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/topotal/waroomctl/internal/printer"
 )
 
 const createdRunbookJSON = `{"runbook": {
@@ -207,4 +210,63 @@ func TestUpdateRunbookErrors(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNoChanges)
 	_, err = updateRunbook(context.Background(), c, Scope{}, "example/recovery", []byte(orig), []byte(`{"namespace": "example/recovery", "blob": "# Example\n"}`))
 	assert.ErrorIs(t, err, ErrNoChanges, "a namespace without the leading slash is unchanged")
+}
+
+func TestDescribeRunbook(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, runbookJSON)
+	})
+
+	d, err := describeRunbook(context.Background(), c, Scope{}, "/example/recovery")
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/runbooks/example/recovery", gotPath)
+	assert.Equal(t, printer.Description{
+		{Name: "Namespace", Value: "/example/recovery"},
+		{Name: "Created", Value: formatTime(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))},
+		{Name: "Updated", Value: formatTime(time.Date(2025, 1, 2, 0, 0, 0, 0, time.UTC))},
+		{Name: "Blob", Value: "# Example\n", Block: true},
+	}, d)
+}
+
+func TestDescribeRunbookInvalidNamespace(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+	})
+
+	_, err := describeRunbook(context.Background(), c, Scope{}, "/")
+	assert.ErrorContains(t, err, `invalid runbook namespace "/"`)
+}
+
+func TestDescribeAllRunbooks(t *testing.T) {
+	page := func(from, n int) string {
+		var items []string
+		for i := from; i < from+n; i++ {
+			items = append(items, fmt.Sprintf(`{"namespace": "/rb-%d", "blob": "# RB %d\n", "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T00:00:00Z"}`, i, i))
+		}
+		return `{"runbooks": [` + strings.Join(items, ",") + `], "response_metadata": {"current_page": 1, "next_page": null, "prev_page": null, "total_pages": 1, "total_count": 0}}`
+	}
+	var gotQueries []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/v0/runbooks", r.URL.Path)
+		gotQueries = append(gotQueries, r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("page") == "1" {
+			io.WriteString(w, page(0, 100))
+			return
+		}
+		io.WriteString(w, page(100, 1))
+	})
+
+	ds, err := describeAllRunbooks(context.Background(), c, Scope{})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"page=1&per_page=100", "page=2&per_page=100"}, gotQueries)
+	require.Len(t, ds, 101)
+	assert.Equal(t, printer.Field{Name: "Namespace", Value: "/rb-100"}, ds[100][0])
+	assert.Equal(t, printer.Field{Name: "Blob", Value: "# RB 100\n", Block: true}, ds[100][3])
 }

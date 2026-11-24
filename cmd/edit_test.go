@@ -15,8 +15,6 @@ import (
 	"github.com/topotal/waroomctl/internal/clientutil"
 )
 
-const testLabelUUID = "00000000-0000-0000-0000-000000000003"
-
 // useEditor makes `edit` run script (a sh script that gets the file as $1) as
 // the editor.
 func useEditor(t *testing.T, script string) {

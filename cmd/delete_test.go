@@ -13,6 +13,7 @@ import (
 const (
 	testIncidentUUID   = "00000000-0000-0000-0000-000000000001"
 	testActionItemUUID = "00000000-0000-0000-0000-000000000002"
+	testLabelUUID      = "00000000-0000-0000-0000-000000000003"
 )
 
 func TestDeleteCmd(t *testing.T) {
@@ -32,6 +33,27 @@ func TestDeleteCmd(t *testing.T) {
 	assert.Equal(t, http.MethodDelete, gotMethod)
 	assert.Equal(t, "/api/v0/incidents/"+testIncidentUUID+"/action_items/"+testActionItemUUID, gotPath)
 	assert.Equal(t, `actionitem "`+testActionItemUUID+`" deleted`+"\n", out.String())
+}
+
+// TestDeleteCmdContextService checks that the context's service reaches a
+// service-scoped delete when -s is not given.
+func TestDeleteCmdContextService(t *testing.T) {
+	var gotMethod, gotPath string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}, "current-context: test\ncontexts:\n- name: test\n  service: context-service\n")
+
+	var out bytes.Buffer
+	cmd := newDeleteCmd()
+	cmd.SetArgs([]string{"label", testLabelUUID})
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	require.NoError(t, cmd.Execute())
+
+	assert.Equal(t, http.MethodDelete, gotMethod)
+	assert.Equal(t, "/api/v0/services/context-service/labels/"+testLabelUUID, gotPath)
+	assert.Equal(t, `label "`+testLabelUUID+`" deleted`+"\n", out.String())
 }
 
 func TestDeleteCmdUnsupportedResource(t *testing.T) {
@@ -56,5 +78,6 @@ func TestDeleteCmdUnsupportedResource(t *testing.T) {
 func TestDeleteResourceNames(t *testing.T) {
 	got := deleteResourceNames()
 	assert.Contains(t, got, "actionitem")
+	assert.Contains(t, got, "label")
 	assert.NotContains(t, got, "incident")
 }

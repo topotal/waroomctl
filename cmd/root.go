@@ -87,7 +87,8 @@ Examples:
   waroomctl edit postmortemtemplate <uuid>
   waroomctl delete postmortemtemplate <uuid>
   waroomctl edit incidentdescriptiontemplate
-  waroomctl delete incidentdescriptiontemplate`,
+  waroomctl delete incidentdescriptiontemplate
+  waroomctl version`,
 	SilenceUsage: true,
 	Version:      version,
 }

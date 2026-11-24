@@ -14,6 +14,7 @@ waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
 waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
+waroomctl edit label <uuid> --service my-service
 waroomctl get actionitems --incident <incident-uuid>
 waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
 waroomctl delete actionitem <uuid> --incident <incident-uuid>
@@ -109,9 +110,15 @@ Implications for work here:
 - `cmd/delete.go` — `delete RESOURCE NAME`. Prints `<resource> "<name>" deleted` (the API returns
   no body, so `-o` does not apply). Completion and the error for unsupported resources list only
   resources with a `Delete` func.
+- `cmd/edit.go` — `edit RESOURCE NAME`, like `kubectl edit`: opens the item's writable fields as YAML
+  in the editor (`$WAROOMCTL_EDITOR`, `$EDITOR`, then vi), sends the changed fields, and reopens the
+  editor with the error when the update fails. Prints `<resource> "<name>" edited` in table mode and
+  the updated object with `-o json|yaml`. Completion and the error for unsupported resources list
+  only resources with an `Edit`.
+- `internal/editor/` — launches the editor command through the shell.
 - `internal/resource/` — the resource registry (`resource.go`: `Resource`, `Lookup`, `All`, shared
   option types and helpers) and one file per resource holding its registry entry and its list /
-  get / create / delete funcs (e.g. `actionitems.go`).
+  get / create / delete / edit funcs (e.g. `actionitems.go`).
 - `internal/printer/` — renders a `printer.Table` as `table`, `json` or `yaml`. `Table.Raw` holds the
   full API response, which json/yaml print; the table columns are only for `table` output. YAML goes
   through JSON so the API's json tags decide field names.
@@ -159,6 +166,11 @@ entry holding the funcs below, and add it to `registry` in `resource.go`. Tests 
   calling the API, with errors like `--service is required for labels`.
 - **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required and identifies one item;
   never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
+- **edit**: an `&Editor{Fetch: fetchXxxEdit, Update: updateXxx}`. `fetchXxxEdit(ctx, c, Scope, name)`
+  returns a struct of only the fields the update API takes (`xxxEdit`); the verb opens it as YAML.
+  `updateXxx(ctx, c, Scope, name, orig, edited)` gets both documents as JSON, decodes the edited one
+  with `decodeEdited` (unknown fields are errors), validates it, sends only the changed fields, and
+  returns `ErrNoChanges` when nothing changed. It returns the updated object like `create`.
 - A new scope flag goes in `Scope` and `AddScopeFlags` (plus an `addXxxFlag` helper for `create`).
 
 Tests for verb wiring (unsupported resources, flags reaching the funcs, output) go in

@@ -49,6 +49,31 @@ func TestCreateLabel(t *testing.T) {
 	}
 }
 
+func TestCreateLabelRandomColor(t *testing.T) {
+	orig := randomColor
+	t.Cleanup(func() { randomColor = orig })
+	randomColor = func() string { return "00ff00" }
+
+	var gotBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		io.WriteString(w, createdLabelJSON)
+	})
+
+	_, err := createLabel(context.Background(), c, labelCreateOptions{service: "example-service"}, "example-label")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"label": {"name": "example-label", "color": "00ff00"}}`, gotBody)
+}
+
+func TestRandomColor(t *testing.T) {
+	for range 100 {
+		assert.Regexp(t, hexColor, randomColor())
+	}
+}
+
 func TestCreateLabelValidation(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -56,8 +81,7 @@ func TestCreateLabelValidation(t *testing.T) {
 		wantErr string
 	}{
 		{"missing service", labelCreateOptions{color: "ff0000"}, "--service is required for labels"},
-		{"missing color", labelCreateOptions{service: "example-service"}, "--color is required for labels"},
-		{"hash only", labelCreateOptions{service: "example-service", color: "#"}, "--color is required for labels"},
+		{"hash only", labelCreateOptions{service: "example-service", color: "#"}, "invalid --color"},
 		{"short color", labelCreateOptions{service: "example-service", color: "fff"}, "invalid --color"},
 		{"not hex", labelCreateOptions{service: "example-service", color: "gggggg"}, "invalid --color"},
 	}

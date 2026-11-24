@@ -1,5 +1,48 @@
 # Changelog
 
+## [v0.0.2](https://github.com/topotal/waroomctl/compare/v0.0.1...v0.0.2) - 2026-11-24
+
+### Features
+- feat: add get, create and delete actionitems by @Sho2010 in https://github.com/topotal/waroomctl/pull/63
+- feat(get): add get postmortemtemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/68
+- feat(get): add get users by @Sho2010 in https://github.com/topotal/waroomctl/pull/72
+- feat(get): add get runbookrules by @Sho2010 in https://github.com/topotal/waroomctl/pull/74
+- feat(get): add get notificationslackchannels by @Sho2010 in https://github.com/topotal/waroomctl/pull/69
+- feat(get): add get incidentdocumenttemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/71
+- feat(get): add get incidentdescriptiontemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/65
+- refactor!: rename template aliases to *tmpl by @Sho2010 in https://github.com/topotal/waroomctl/pull/80
+- feat(get): add get postmortemdefaulttemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/67
+- feat(get): add get architecturecontexts by @Sho2010 in https://github.com/topotal/waroomctl/pull/70
+- feat: add edit verb, edit labels and delete labels by @Sho2010 in https://github.com/topotal/waroomctl/pull/84
+- feat(create): pick a random color when create label has no --color by @Sho2010 in https://github.com/topotal/waroomctl/pull/86
+- feat: add create and delete runbooks by @Sho2010 in https://github.com/topotal/waroomctl/pull/89
+- feat: add create and delete runbookrules by @Sho2010 in https://github.com/topotal/waroomctl/pull/90
+- feat: add create and delete postmortemtemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/92
+- refactor: unify the blank blob error of template edit commands by @Sho2010 in https://github.com/topotal/waroomctl/pull/100
+- feat(describe): add describe for template resources by @Sho2010 in https://github.com/topotal/waroomctl/pull/101
+- feat(describe): add describe postmortems by @Sho2010 in https://github.com/topotal/waroomctl/pull/105
+- feat(version): add waroomctl version by @Sho2010 in https://github.com/topotal/waroomctl/pull/106
+### Fixes
+- fix(renovate): fix the extends list by @Sho2010 in https://github.com/topotal/waroomctl/pull/108
+### Documentation
+- docs: add edit and describe architecturecontext examples by @Sho2010 in https://github.com/topotal/waroomctl/pull/104
+- docs: drop the command examples list from README and AGENTS.md by @Sho2010 in https://github.com/topotal/waroomctl/pull/107
+- docs: trim the root command's examples to one per verb by @Sho2010 in https://github.com/topotal/waroomctl/pull/109
+### Other Changes
+- refactor: move resources to internal/resource by @Sho2010 in https://github.com/topotal/waroomctl/pull/64
+- chore(task): build from worktrees nested in the checkout by @Sho2010 in https://github.com/topotal/waroomctl/pull/81
+- ci: drop GoReleaser snapshot build from the test workflow by @Sho2010 in https://github.com/topotal/waroomctl/pull/87
+- refactor(resource): share the --service required check and help text by @Sho2010 in https://github.com/topotal/waroomctl/pull/88
+- chore: pass the service explicitly in the implement-candidate live check by @Sho2010 in https://github.com/topotal/waroomctl/pull/91
+- feat: let delete and edit take no NAME for singleton resources by @Sho2010 in https://github.com/topotal/waroomctl/pull/93
+- feat(edit): add edit postmortemdefaulttemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/96
+- feat: add delete and edit incidentdescriptiontemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/95
+- feat: add delete and edit incidentdocumenttemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/94
+- ci: cache the Go build cache in the test job by @Sho2010 in https://github.com/topotal/waroomctl/pull/98
+- feat(edit): add edit postmortemtemplates by @Sho2010 in https://github.com/topotal/waroomctl/pull/99
+- feat(edit): add edit runbooks by @Sho2010 in https://github.com/topotal/waroomctl/pull/102
+- feat(edit): add edit and describe architecturecontexts by @Sho2010 in https://github.com/topotal/waroomctl/pull/103
+
 ## [v0.0.1](https://github.com/topotal/waroomctl/commits/v0.0.1) - 2026-11-20
 
 ### Other Changes

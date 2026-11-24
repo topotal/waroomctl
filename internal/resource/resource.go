@@ -115,8 +115,17 @@ func Lookup(name string) (Resource, bool) {
 // AddScopeFlags registers the scope flags shared by every resource of a verb,
 // such as `get` and `delete`.
 func AddScopeFlags(fs *pflag.FlagSet, s *Scope) {
-	fs.StringVarP(&s.Service, "service", "s", "", "Service name (required for labels; default: the context's service)")
+	fs.StringVarP(&s.Service, "service", "s", "", "Service name (required by service-scoped resources such as labels; default: the context's service)")
 	fs.StringVar(&s.Incident, "incident", "", "Incident UUID (required for actionitems)")
+}
+
+// requireService returns the error every service-scoped resource gives when
+// neither -s/--service nor the context sets a service.
+func requireService(resource, service string) error {
+	if service == "" {
+		return fmt.Errorf("--service is required for %s (or set a service in the context)", resource)
+	}
+	return nil
 }
 
 func addServiceFlag(fs *pflag.FlagSet, s *Scope) {

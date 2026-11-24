@@ -2,7 +2,6 @@ package resource
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	"github.com/topotal/waroom-client-go/waroom"
@@ -18,8 +17,8 @@ var incidentDocumentTemplates = Resource{
 }
 
 func listIncidentDocumentTemplates(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
-	if o.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for incidentdocumenttemplates (or set a service in the context)")
+	if err := requireService("incidentdocumenttemplates", o.Service); err != nil {
+		return printer.Table{}, err
 	}
 	tpl, err := c.Services.GetIncidentDocumentTemplate(ctx, waroom.GetIncidentDocumentTemplateParams{Name: o.Service})
 	if err != nil {

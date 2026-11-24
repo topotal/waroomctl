@@ -20,8 +20,8 @@ var notificationSlackChannels = Resource{
 }
 
 func listNotificationSlackChannels(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
-	if o.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for notificationslackchannels (or set a service in the context)")
+	if err := requireService("notificationslackchannels", o.Service); err != nil {
+		return printer.Table{}, err
 	}
 	headers := []string{"SERVICE", "CHANNEL", "CHANNEL ID"}
 	ch, err := c.Services.GetNotificationSlackChannel(ctx, waroom.GetServiceNotificationSlackChannelParams{Name: o.Service})

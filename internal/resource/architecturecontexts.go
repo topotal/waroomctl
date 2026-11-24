@@ -2,7 +2,6 @@ package resource
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	"github.com/topotal/waroom-client-go/waroom"
@@ -18,8 +17,8 @@ var architectureContexts = Resource{
 }
 
 func listArchitectureContexts(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
-	if o.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for architecturecontexts (or set a service in the context)")
+	if err := requireService("architecturecontexts", o.Service); err != nil {
+		return printer.Table{}, err
 	}
 	ac, err := c.Services.GetArchitectureContext(ctx, waroom.GetServiceArchitectureContextParams{Name: o.Service})
 	if err != nil {

@@ -167,7 +167,8 @@ entry holding the funcs below, and add it to `registry` in `resource.go`. Tests 
   `newCreateXxx(fs, s) CreateFunc` that registers the resource's flags (scope flags through
   `addServiceFlag` / `addIncidentFlag`, which bind to `s` so the verb can apply the context's
   service) and returns a closure calling `createXxx`. Validate required flags in `createXxx` before
-  calling the API, with errors like `--service is required for labels`.
+  calling the API, using the shared helpers such as `requireService` (which gives
+  `--service is required for labels (or set a service in the context)`).
 - **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required and identifies one item;
   never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
 - **edit**: an `&Editor{Fetch: fetchXxxEdit, Update: updateXxx}`. `fetchXxxEdit(ctx, c, Scope, name)`

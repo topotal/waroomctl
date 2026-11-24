@@ -89,8 +89,7 @@ Examples:
   waroomctl edit incidentdescriptiontemplate
   waroomctl delete incidentdescriptiontemplate
   waroomctl edit architecturecontext --service my-service
-  waroomctl describe architecturecontext --service my-service
-  waroomctl version`,
+  waroomctl describe architecturecontext --service my-service`,
 	SilenceUsage: true,
 }
 

@@ -26,8 +26,8 @@ var labels = Resource{
 var labelHeaders = []string{"UUID", "NAME", "COLOR", "CREATED"}
 
 func listLabels(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
-	if o.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
+	if err := requireService("labels", o.Service); err != nil {
+		return printer.Table{}, err
 	}
 	items, err := c.Labels.List(ctx, waroom.ListServiceLabelsParams{Name: o.Service, Page: optPage(o.Page), PerPage: optPage(o.PerPage)})
 	if err != nil {
@@ -63,8 +63,8 @@ var randomColor = func() string {
 }
 
 func createLabel(ctx context.Context, c *waroom.Client, o labelCreateOptions, name string) (printer.Table, error) {
-	if o.service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
+	if err := requireService("labels", o.service); err != nil {
+		return printer.Table{}, err
 	}
 	// The API takes the color without "#", but `get labels` prints it with one.
 	color := strings.TrimPrefix(o.color, "#")
@@ -142,8 +142,8 @@ type labelEdit struct {
 }
 
 func fetchLabelEdit(ctx context.Context, c *waroom.Client, s Scope, name string) (any, error) {
-	if s.Service == "" {
-		return nil, fmt.Errorf("--service is required for labels (or set a service in the context)")
+	if err := requireService("labels", s.Service); err != nil {
+		return nil, err
 	}
 	l, err := findLabel(ctx, c, s.Service, name)
 	if err != nil {
@@ -154,8 +154,8 @@ func fetchLabelEdit(ctx context.Context, c *waroom.Client, s Scope, name string)
 
 // updateLabel sends the fields that differ between orig and edited.
 func updateLabel(ctx context.Context, c *waroom.Client, s Scope, name string, orig, edited []byte) (printer.Table, error) {
-	if s.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
+	if err := requireService("labels", s.Service); err != nil {
+		return printer.Table{}, err
 	}
 	var before, after labelEdit
 	if err := json.Unmarshal(orig, &before); err != nil {
@@ -199,8 +199,8 @@ func updateLabel(ctx context.Context, c *waroom.Client, s Scope, name string, or
 
 // deleteLabel deletes the label named by its UUID or name.
 func deleteLabel(ctx context.Context, c *waroom.Client, s Scope, name string) error {
-	if s.Service == "" {
-		return fmt.Errorf("--service is required for labels (or set a service in the context)")
+	if err := requireService("labels", s.Service); err != nil {
+		return err
 	}
 	id, err := labelUUID(ctx, c, s.Service, name)
 	if err != nil {

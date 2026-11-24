@@ -27,8 +27,8 @@ func runbookRuleRow(r waroom.RunbookRuleListItem) []string {
 }
 
 func listRunbookRules(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
-	if o.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for runbookrules (or set a service in the context)")
+	if err := requireService("runbookrules", o.Service); err != nil {
+		return printer.Table{}, err
 	}
 	items, err := c.RunbookRules.List(ctx, waroom.ListServiceRunbookRulesParams{Name: o.Service, Page: optPage(o.Page), PerPage: optPage(o.PerPage)})
 	if err != nil {
@@ -45,8 +45,8 @@ func listRunbookRules(ctx context.Context, c *waroom.Client, o GetOptions) (prin
 // so it pages through List until the rule shows up or a page comes back empty;
 // --page and --per-page do not apply.
 func getRunbookRule(ctx context.Context, c *waroom.Client, o GetOptions, name string) (printer.Table, error) {
-	if o.Service == "" {
-		return printer.Table{}, fmt.Errorf("--service is required for runbookrules (or set a service in the context)")
+	if err := requireService("runbookrules", o.Service); err != nil {
+		return printer.Table{}, err
 	}
 	id, err := uuid.Parse(name)
 	if err != nil {

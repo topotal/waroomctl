@@ -4,19 +4,46 @@ A kubectl-like CLI for the [Waroom](https://waroom.com/) API.
 
 Run `waroomctl --help` for usage examples, and `waroomctl VERB --help` for each command.
 
-## Contexts
+## Getting started
 
-Like kubeconfig contexts, a context bundles which Waroom to talk to (base URL), where to get the
-API key from and the default service for `-s/--service`.
+All you need is a Waroom API key in `WAROOM_API_KEY`:
 
-To get started, write a starter config file and point it at your Waroom:
+```sh
+export WAROOM_API_KEY=<your-api-key>
+waroomctl get incidents
+waroomctl get labels -s my-service
+```
+
+### Using contexts
+
+To save a default service, or to switch between several Waroom organizations or API keys, use
+[contexts](#contexts). Write a starter config file and set its default service:
 
 ```sh
 waroomctl config init                 # writes a "default" context reading $WAROOM_API_KEY
 waroomctl config set-context --current --service my-service
-export WAROOM_API_KEY=<your-api-key>
-waroomctl get incidents
+waroomctl get labels                  # uses the context's service
 ```
+
+Add another context and switch to it:
+
+```sh
+waroomctl config set-context other --api-key-env OTHER_WAROOM_API_KEY --service other-service
+waroomctl config use-context other
+```
+
+The `WAROOM_API_KEY` environment variable takes precedence over the context, so while it is set
+every context uses it. To switch between API keys, have each context read its own variable (or use
+`--api-key-command`) and leave `WAROOM_API_KEY` unset:
+
+```sh
+waroomctl config set-context default --api-key-env DEFAULT_WAROOM_API_KEY
+```
+
+## Contexts
+
+Like kubeconfig contexts, a context bundles which Waroom to talk to (base URL), where to get the
+API key from and the default service for `-s/--service`.
 
 `config init` refuses to overwrite an existing config file; pass `--force` to start over. The
 starter file is:

@@ -14,7 +14,8 @@ waroomctl get incident <uuid> -o yaml
 waroomctl get labels --service my-service
 waroomctl create service my-service
 waroomctl create label my-label --service my-service --color "#ff0000"
-waroomctl edit label <uuid> --service my-service
+waroomctl edit label my-label --service my-service
+waroomctl delete label my-label --service my-service
 waroomctl get actionitems --incident <incident-uuid>
 waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
 waroomctl delete actionitem <uuid> --incident <incident-uuid>
@@ -53,7 +54,10 @@ changing commands, mirror kubectl's verbs, resource naming and flags instead of 
   text, examples and completion for single-item verbs (`create`, `delete`, `edit`) show the
   singular name; the registry key and the client-coverage `resource=` marker stay plural.
 - **`NAME` identifies one item** by the API's natural key (UUID for incidents and postmortems,
-  namespace for runbooks). Omitting it means "all".
+  namespace for runbooks). Omitting it means "all". When the key is a UUID, also accept the item's
+  name if it is unique within its scope (e.g. labels within a service; check the backend's uniqueness
+  validation), resolving it through List. Ask before doing this when names are not unique or
+  uniqueness cannot be confirmed.
 - **Use kubectl flag names and meanings** when an equivalent exists: `-o/--output`
   (`table|json|yaml`), `-f/--filename`, `-l/--selector`, `-w/--watch`, `--dry-run`. Scoping flags
   play the role of `-n/--namespace` (e.g. `-s/--service` for labels).

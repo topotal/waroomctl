@@ -18,6 +18,7 @@ var labels = Resource{
 	Aliases: []string{"label"},
 	List:    listLabels,
 	Create:  newCreateLabel,
+	Delete:  deleteLabel,
 	Edit:    &Editor{Fetch: fetchLabelEdit, Update: updateLabel},
 }
 
@@ -85,17 +86,13 @@ func labelRow(l waroom.Label) []string {
 	return []string{l.UUID.String(), l.Name, "#" + l.Color, formatTime(l.CreatedAt)}
 }
 
-func parseLabelUUID(name string) (uuid.UUID, error) {
+// findLabel finds one label by NAME, which is either the label's UUID or its
+// name (unique within a service). The API has no single-item endpoint or
+// lookup by name, so it pages through List until the label shows up or a page
+// comes back empty.
+func findLabel(ctx context.Context, c *waroom.Client, service, name string) (waroom.Label, error) {
 	id, err := uuid.Parse(name)
-	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("invalid label UUID %q: %w", name, err)
-	}
-	return id, nil
-}
-
-// findLabel finds one label by UUID. The API has no single-item endpoint, so
-// it pages through List until the label shows up or a page comes back empty.
-func findLabel(ctx context.Context, c *waroom.Client, service string, id uuid.UUID) (waroom.Label, error) {
+	byUUID := err == nil
 	for page := 1; ; page++ {
 		items, err := c.Labels.List(ctx, waroom.ListServiceLabelsParams{
 			Name:    service,
@@ -106,14 +103,27 @@ func findLabel(ctx context.Context, c *waroom.Client, service string, id uuid.UU
 			return waroom.Label{}, err
 		}
 		for _, l := range items {
-			if l.UUID == id {
+			if (byUUID && l.UUID == id) || (!byUUID && l.Name == name) {
 				return l, nil
 			}
 		}
 		if len(items) == 0 {
-			return waroom.Label{}, fmt.Errorf("label %q not found in service %q", id, service)
+			return waroom.Label{}, fmt.Errorf("label %q not found in service %q", name, service)
 		}
 	}
+}
+
+// labelUUID resolves NAME to a label UUID, listing labels only when NAME is a
+// name.
+func labelUUID(ctx context.Context, c *waroom.Client, service, name string) (uuid.UUID, error) {
+	if id, err := uuid.Parse(name); err == nil {
+		return id, nil
+	}
+	l, err := findLabel(ctx, c, service, name)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return l.UUID, nil
 }
 
 // labelEdit is what `edit label` opens: the fields the update API takes.
@@ -128,11 +138,7 @@ func fetchLabelEdit(ctx context.Context, c *waroom.Client, s Scope, name string)
 	if s.Service == "" {
 		return nil, fmt.Errorf("--service is required for labels (or set a service in the context)")
 	}
-	id, err := parseLabelUUID(name)
-	if err != nil {
-		return nil, err
-	}
-	l, err := findLabel(ctx, c, s.Service, id)
+	l, err := findLabel(ctx, c, s.Service, name)
 	if err != nil {
 		return nil, err
 	}
@@ -143,10 +149,6 @@ func fetchLabelEdit(ctx context.Context, c *waroom.Client, s Scope, name string)
 func updateLabel(ctx context.Context, c *waroom.Client, s Scope, name string, orig, edited []byte) (printer.Table, error) {
 	if s.Service == "" {
 		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
-	}
-	id, err := parseLabelUUID(name)
-	if err != nil {
-		return printer.Table{}, err
 	}
 	var before, after labelEdit
 	if err := json.Unmarshal(orig, &before); err != nil {
@@ -173,6 +175,10 @@ func updateLabel(ctx context.Context, c *waroom.Client, s Scope, name string, or
 	if !req.Name.Set && !req.Color.Set {
 		return printer.Table{}, ErrNoChanges
 	}
+	id, err := labelUUID(ctx, c, s.Service, name)
+	if err != nil {
+		return printer.Table{}, err
+	}
 	l, err := c.Labels.Update(ctx, req, waroom.UpdateServiceLabelParams{Name: s.Service, UUID: id})
 	if err != nil {
 		return printer.Table{}, err
@@ -182,4 +188,16 @@ func updateLabel(ctx context.Context, c *waroom.Client, s Scope, name string, or
 		Rows:    [][]string{{l.UUID.String(), l.Name, "#" + l.Color, formatTime(l.CreatedAt)}},
 		Raw:     l,
 	}, nil
+}
+
+// deleteLabel deletes the label named by its UUID or name.
+func deleteLabel(ctx context.Context, c *waroom.Client, s Scope, name string) error {
+	if s.Service == "" {
+		return fmt.Errorf("--service is required for labels (or set a service in the context)")
+	}
+	id, err := labelUUID(ctx, c, s.Service, name)
+	if err != nil {
+		return err
+	}
+	return c.Labels.Delete(ctx, waroom.DeleteServiceLabelParams{Name: s.Service, UUID: id})
 }

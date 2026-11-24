@@ -2,7 +2,9 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
+	"time"
 
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/printer"
@@ -15,6 +17,18 @@ var architectureContexts = Resource{
 	Aliases:   []string{"architecturecontext", "ac"},
 	Singleton: true,
 	List:      listArchitectureContexts,
+	Edit:      &Editor{Fetch: fetchArchitectureContextEdit, Update: updateArchitectureContext},
+}
+
+// architectureContextTable is the architecture context as `get` shows it. The
+// API returns an empty blob and no timestamps (zero updatedAt) when the service
+// has none.
+func architectureContextTable(service, blob string, updatedAt time.Time, raw any) printer.Table {
+	return printer.Table{
+		Headers: []string{"SERVICE", "LINES", "PREVIEW", "UPDATED"},
+		Rows:    [][]string{{service, strconv.Itoa(blobLines(blob)), blobPreview(blob), formatTime(updatedAt)}},
+		Raw:     raw,
+	}
 }
 
 func listArchitectureContexts(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {
@@ -25,13 +39,50 @@ func listArchitectureContexts(ctx context.Context, c *waroom.Client, o GetOption
 	if err != nil {
 		return printer.Table{}, err
 	}
-	updated := ""
-	if v, ok := ac.UpdatedAt.Get(); ok {
-		updated = formatTime(v)
+	return architectureContextTable(ac.Service.Name, ac.Blob, ac.UpdatedAt.Or(time.Time{}), ac), nil
+}
+
+// architectureContextEdit is what `edit architecturecontext` opens: the
+// fields the update API takes.
+type architectureContextEdit struct {
+	Blob string `json:"blob"`
+}
+
+func fetchArchitectureContextEdit(ctx context.Context, c *waroom.Client, s Scope, _ string) (any, error) {
+	if err := requireService("architecturecontexts", s.Service); err != nil {
+		return nil, err
 	}
-	return printer.Table{
-		Headers: []string{"SERVICE", "LINES", "PREVIEW", "UPDATED"},
-		Rows:    [][]string{{ac.Service.Name, strconv.Itoa(blobLines(ac.Blob)), blobPreview(ac.Blob), updated}},
-		Raw:     ac,
-	}, nil
+	ac, err := c.Services.GetArchitectureContext(ctx, waroom.GetServiceArchitectureContextParams{Name: s.Service})
+	if err != nil {
+		return nil, err
+	}
+	return architectureContextEdit{Blob: ac.Blob}, nil
+}
+
+// updateArchitectureContext sends the edited blob. The API creates the
+// context when the service has none, so editing an unset context sets it.
+func updateArchitectureContext(ctx context.Context, c *waroom.Client, s Scope, _ string, orig, edited []byte) (printer.Table, error) {
+	if err := requireService("architecturecontexts", s.Service); err != nil {
+		return printer.Table{}, err
+	}
+	var before, after architectureContextEdit
+	if err := json.Unmarshal(orig, &before); err != nil {
+		return printer.Table{}, err
+	}
+	if err := decodeEdited(edited, &after); err != nil {
+		return printer.Table{}, err
+	}
+	if after.Blob == before.Blob {
+		return printer.Table{}, ErrNoChanges
+	}
+	// The API rejects an empty blob and has no delete for the context.
+	if err := requireBlob(after.Blob, ""); err != nil {
+		return printer.Table{}, err
+	}
+	ac, err := c.Services.UpdateArchitectureContext(ctx, waroom.UpdateArchitectureContextReq{Blob: after.Blob},
+		waroom.UpdateServiceArchitectureContextParams{Name: s.Service})
+	if err != nil {
+		return printer.Table{}, err
+	}
+	return architectureContextTable(ac.Service.Name, ac.Blob, ac.UpdatedAt.Or(time.Time{}), ac), nil
 }

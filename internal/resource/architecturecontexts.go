@@ -18,6 +18,7 @@ var architectureContexts = Resource{
 	Singleton: true,
 	List:      listArchitectureContexts,
 	Edit:      &Editor{Fetch: fetchArchitectureContextEdit, Update: updateArchitectureContext},
+	Describe:  describeArchitectureContext,
 }
 
 // architectureContextTable is the architecture context as `get` shows it. The
@@ -85,4 +86,20 @@ func updateArchitectureContext(ctx context.Context, c *waroom.Client, s Scope, _
 		return printer.Table{}, err
 	}
 	return architectureContextTable(ac.Service.Name, ac.Blob, ac.UpdatedAt.Or(time.Time{}), ac), nil
+}
+
+func describeArchitectureContext(ctx context.Context, c *waroom.Client, s Scope, _ string) (printer.Description, error) {
+	if err := requireService("architecturecontexts", s.Service); err != nil {
+		return nil, err
+	}
+	ac, err := c.Services.GetArchitectureContext(ctx, waroom.GetServiceArchitectureContextParams{Name: s.Service})
+	if err != nil {
+		return nil, err
+	}
+	return printer.Description{
+		{Name: "Service", Value: ac.Service.Name},
+		{Name: "Created", Value: formatTime(ac.CreatedAt.Or(time.Time{}))},
+		{Name: "Updated", Value: formatTime(ac.UpdatedAt.Or(time.Time{}))},
+		blobField(ac.Blob),
+	}, nil
 }

@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/topotal/waroomctl/internal/printer"
 )
 
 func TestListArchitectureContexts(t *testing.T) {
@@ -160,4 +162,56 @@ func TestUpdateArchitectureContextErrors(t *testing.T) {
 			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
+}
+
+func TestDescribeArchitectureContext(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{
+			"id": 1,
+			"blob": "# Architecture\n\nExample content.\n",
+			"created_at": "2025-01-01T00:00:00Z",
+			"updated_at": "2025-01-02T00:00:00Z",
+			"service": {"name": "example-service"}
+		}`)
+	})
+
+	d, err := describeArchitectureContext(context.Background(), c, Scope{Service: "example-service"}, "")
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/service_architecture_context", gotPath)
+	require.Len(t, d, 4)
+	assert.Equal(t, printer.Field{Name: "Service", Value: "example-service"}, d[0])
+	assert.Equal(t, "Created", d[1].Name)
+	assert.NotEmpty(t, d[1].Value)
+	assert.Equal(t, "Updated", d[2].Name)
+	assert.NotEmpty(t, d[2].Value)
+	assert.Equal(t, printer.Field{Name: "Blob", Value: "# Architecture\n\nExample content.\n", Block: true}, d[3])
+}
+
+func TestDescribeArchitectureContextUnset(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"id": null, "blob": "", "created_at": null, "updated_at": null, "service": {"name": "example-service"}}`)
+	})
+
+	d, err := describeArchitectureContext(context.Background(), c, Scope{Service: "example-service"}, "")
+	require.NoError(t, err)
+	assert.Equal(t, printer.Description{
+		{Name: "Service", Value: "example-service"},
+		{Name: "Created", Value: ""},
+		{Name: "Updated", Value: ""},
+		{Name: "Blob", Value: "", Block: true},
+	}, d)
+}
+
+func TestDescribeArchitectureContextRequiresService(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+	})
+	_, err := describeArchitectureContext(context.Background(), c, Scope{}, "")
+	assert.ErrorContains(t, err, "--service is required for architecturecontexts")
 }

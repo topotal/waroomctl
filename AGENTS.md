@@ -85,6 +85,29 @@ Implications for work here:
   - Fork PRs cannot use the App secrets, so the test job is skipped for them.
   - Once waroom-client-go becomes public, `download-modules.yaml` can be dropped.
 
+### Reporting bugs and checking API behavior
+
+waroom-client-go is the entry point for bug reports and API behavior questions across the
+ecosystem. When a bug or unexpected behavior may come from the API or the client rather than from
+this repository's own code (an unexpected status code or error message, a missing or wrong field, a
+mismatch with the spec, behavior you need to confirm before implementing):
+
+1. **Search existing issues first** in waroom-client-go and
+   [waroom-backend](https://github.com/topotal/waroom-backend), including closed ones:
+   `gh search issues --repo topotal/waroom-client-go --repo topotal/waroom-backend "<keywords>"`.
+   If one already covers it, link it instead of filing a duplicate.
+2. **File new issues in waroom-client-go**, not in waroom-backend or
+   [waroom](https://github.com/topotal/waroom), even when the cause looks like the backend.
+   Include the command you ran, the request and response (`--debug`), expected vs actual
+   behavior, and the output of `waroomctl version` (waroomctl and waroom-client-go versions and
+   `waroom.APISpecVersion`). Use placeholders for tenant data and never paste API keys.
+3. **Leave the upstream decision to waroom-client-go.** Whether a waroom-backend or waroom issue is
+   needed is decided from the waroom-client-go issue; do not file there directly from this
+   repository.
+
+Bugs that are clearly in this repository's own code (flag handling, output formatting, config) are
+filed here as usual.
+
 ## Layout
 
 - `main.go` — calls `cmd.Execute()`.

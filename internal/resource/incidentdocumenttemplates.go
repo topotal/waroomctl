@@ -3,9 +3,7 @@ package resource
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/printer"
@@ -84,8 +82,8 @@ func updateIncidentDocumentTemplate(ctx context.Context, c *waroom.Client, s Sco
 		return printer.Table{}, ErrNoChanges
 	}
 	// The API rejects an empty blob; removing the template is a delete.
-	if strings.TrimSpace(after.Blob) == "" {
-		return printer.Table{}, fmt.Errorf("blob is required (use `delete incidentdocumenttemplate` to remove the template)")
+	if err := requireBlob(after.Blob, "delete incidentdocumenttemplate --service "+s.Service); err != nil {
+		return printer.Table{}, err
 	}
 	var req waroom.UpdateIncidentDocumentTemplateReq
 	req.Blob.SetTo(after.Blob)

@@ -3,9 +3,7 @@ package resource
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/topotal/waroom-client-go/waroom"
 	"github.com/topotal/waroomctl/internal/printer"
@@ -64,8 +62,9 @@ func updatePostmortemDefaultTemplate(ctx context.Context, c *waroom.Client, _ Sc
 		return printer.Table{}, err
 	}
 	// The API requires a non-empty blob but drops the reason from its 422.
-	if strings.TrimSpace(after.Blob) == "" {
-		return printer.Table{}, fmt.Errorf("blob is required")
+	// waroomctl cannot delete the default template, so there is no hint.
+	if err := requireBlob(after.Blob, ""); err != nil {
+		return printer.Table{}, err
 	}
 	if after.Blob == before.Blob {
 		return printer.Table{}, ErrNoChanges

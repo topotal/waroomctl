@@ -108,7 +108,7 @@ func TestUpdatePostmortemDefaultTemplateErrors(t *testing.T) {
 	}{
 		{"no changes", orig, ErrNoChanges, ""},
 		{"unknown field", `{"blob": "# Summary\n", "body": "x"}`, nil, `unknown field "body"`},
-		{"empty blob", `{"blob": " \n"}`, nil, "blob is required"},
+		{"empty blob", `{"blob": " \n"}`, nil, "blob must not be blank"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

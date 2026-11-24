@@ -56,3 +56,90 @@ func TestIncidentDocumentTemplatesHasNoGet(t *testing.T) {
 		assert.Nil(t, r.Get, "singleton: no single-item get")
 	}
 }
+
+func TestDeleteIncidentDocumentTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	require.NoError(t, deleteIncidentDocumentTemplate(context.Background(), c, Scope{Service: "example-service"}, ""))
+	assert.Equal(t, http.MethodDelete, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/incident_document_template", gotPath)
+}
+
+func TestDeleteIncidentDocumentTemplateRequiresService(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+	})
+	err := deleteIncidentDocumentTemplate(context.Background(), c, Scope{}, "")
+	assert.ErrorContains(t, err, "--service is required for incidentdocumenttemplates")
+}
+
+func TestFetchIncidentDocumentTemplateEdit(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"blob": "# Example template\n"}`)
+	})
+
+	doc, err := fetchIncidentDocumentTemplateEdit(context.Background(), c, Scope{Service: "example-service"}, "")
+	require.NoError(t, err)
+	assert.Equal(t, http.MethodGet, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/incident_document_template", gotPath)
+	assert.Equal(t, incidentDocumentTemplateEdit{Blob: "# Example template\n"}, doc)
+}
+
+func TestUpdateIncidentDocumentTemplate(t *testing.T) {
+	var gotMethod, gotPath, gotBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"blob": "# New template\n\n## Timeline\n"}`)
+	})
+
+	tbl, err := updateIncidentDocumentTemplate(context.Background(), c, Scope{Service: "example-service"}, "",
+		[]byte(`{"blob": "# Example template\n"}`),
+		[]byte(`{"blob": "# New template\n\n## Timeline\n"}`))
+	require.NoError(t, err)
+
+	assert.Equal(t, http.MethodPatch, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/incident_document_template", gotPath)
+	assert.JSONEq(t, `{"incident_document_template": {"blob": "# New template\n\n## Timeline\n"}}`, gotBody)
+	assert.Equal(t, []string{"SERVICE", "LINES", "PREVIEW"}, tbl.Headers)
+	assert.Equal(t, [][]string{{"example-service", "3", "# New template"}}, tbl.Rows)
+	assert.NotNil(t, tbl.Raw)
+}
+
+func TestUpdateIncidentDocumentTemplateErrors(t *testing.T) {
+	const orig = `{"blob": "# Example template\n"}`
+	tests := []struct {
+		name    string
+		service string
+		edited  string
+		wantErr string
+		noChg   bool
+	}{
+		{"no service", "", `{"blob": "x"}`, "--service is required for incidentdocumenttemplates", false},
+		{"unknown field", "example-service", `{"blob": "x", "title": "x"}`, `unknown field "title"`, false},
+		{"empty blob", "example-service", `{"blob": "  \n"}`, "blob is required", false},
+		{"unchanged", "example-service", orig, "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+			})
+			_, err := updateIncidentDocumentTemplate(context.Background(), c, Scope{Service: tt.service}, "", []byte(orig), []byte(tt.edited))
+			if tt.noChg {
+				assert.ErrorIs(t, err, ErrNoChanges)
+				return
+			}
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}

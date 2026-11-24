@@ -158,9 +158,9 @@ func updatePostmortemTemplate(ctx context.Context, c *waroom.Client, _ Scope, na
 		req.Title.SetTo(*after.Title)
 	}
 	if after.Blob != before.Blob {
-		// The API rejects a blank blob.
-		if strings.TrimSpace(after.Blob) == "" {
-			return printer.Table{}, fmt.Errorf("blob must not be blank")
+		// The API rejects a blank blob; removing the template is a delete.
+		if err := requireBlob(after.Blob, "delete postmortemtemplate "+name); err != nil {
+			return printer.Table{}, err
 		}
 		req.Blob.SetTo(after.Blob)
 	}

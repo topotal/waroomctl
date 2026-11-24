@@ -22,7 +22,6 @@ THE SOFTWARE.
 package cmd
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -90,7 +89,6 @@ Examples:
   waroomctl delete incidentdescriptiontemplate
   waroomctl version`,
 	SilenceUsage: true,
-	Version:      version,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -113,6 +111,4 @@ func init() {
 	_ = rootCmd.RegisterFlagCompletionFunc("context", configcmd.CompleteContextNames(factory))
 
 	rootCmd.AddCommand(configcmd.NewCmd(factory))
-
-	rootCmd.SetVersionTemplate(fmt.Sprintf("waroomctl %s (commit %s, built %s)\n", version, commit, date))
 }

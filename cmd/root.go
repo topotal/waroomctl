@@ -64,33 +64,25 @@ Contexts live in ~/.config/waroomctl/config.yaml ($WAROOMCTL_CONFIG) and are
 managed with "waroomctl config".
 
 Examples:
+  # List and show resources
   waroomctl get incidents
   waroomctl get incident <uuid> -o yaml
-  waroomctl describe postmortem <uuid>
   waroomctl get labels --service my-service
-  waroomctl create service my-service
+
+  # Show one item in detail, including long text such as markdown
+  waroomctl describe postmortem <uuid>
+
+  # Create, edit and delete
   waroomctl create label my-label --service my-service --color "#ff0000"
-  waroomctl edit label my-label --service my-service
-  waroomctl edit postmortemdefaulttemplate
-  waroomctl describe postmortemdefaulttemplate
-  waroomctl delete label my-label --service my-service
-  waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
-  waroomctl delete runbookrule <uuid> --service my-service
-  waroomctl get actionitems --incident <incident-uuid>
-  waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
-  waroomctl delete actionitem <uuid> --incident <incident-uuid>
   waroomctl create runbook my-runbook -f runbook.md
   waroomctl edit runbook my-runbook
-  waroomctl describe runbook my-runbook
-  waroomctl delete runbook my-runbook
-  waroomctl create postmortemtemplate --title "Default" -f template.md
-  waroomctl describe postmortemtemplate <uuid>
-  waroomctl edit postmortemtemplate <uuid>
-  waroomctl delete postmortemtemplate <uuid>
+  waroomctl delete label my-label --service my-service
+
+  # Singleton resources take no NAME
   waroomctl edit incidentdescriptiontemplate
-  waroomctl delete incidentdescriptiontemplate
-  waroomctl edit architecturecontext --service my-service
-  waroomctl describe architecturecontext --service my-service`,
+
+Run "waroomctl <verb> --help" for the resources each verb supports, and
+"waroomctl create <resource> --help" for a resource's flags.`,
 	SilenceUsage: true,
 	Version:      version,
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/topotal/waroomctl/internal/resource"
 )
 
 const (
@@ -63,6 +64,7 @@ func TestDeleteCmdUnsupportedResource(t *testing.T) {
 	}{
 		{[]string{"incidents", "x"}, `deleting incidents is not supported`},
 		{[]string{"nope", "x"}, `unknown resource "nope"`},
+		{[]string{"label"}, `NAME is required for labels`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.args[0], func(t *testing.T) {
@@ -80,4 +82,11 @@ func TestDeleteResourceNames(t *testing.T) {
 	assert.Contains(t, got, "actionitem")
 	assert.Contains(t, got, "label")
 	assert.NotContains(t, got, "incident")
+}
+
+func TestItemLabel(t *testing.T) {
+	label, _ := resource.Lookup("label")
+	assert.Equal(t, `label "x"`, itemLabel(label, "x"))
+	ac, _ := resource.Lookup("architecturecontext")
+	assert.Equal(t, "architecturecontext", itemLabel(ac, ""))
 }

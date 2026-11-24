@@ -20,14 +20,23 @@ func deleteResourceNames() []string {
 	return names
 }
 
+// itemLabel names one item in the "deleted" / "edited" lines, like kubectl's
+// `label "<uuid>" deleted`; a Singleton has no NAME, so only its kind is shown.
+func itemLabel(r resource.Resource, name string) string {
+	if r.Singleton {
+		return r.Singular()
+	}
+	return fmt.Sprintf("%s %q", r.Singular(), name)
+}
+
 func newDeleteCmd() *cobra.Command {
 	var scope resource.Scope
 
 	cmd := &cobra.Command{
-		Use:   "delete RESOURCE NAME",
+		Use:   "delete RESOURCE [NAME]",
 		Short: "Delete a resource",
-		Long:  "Delete a resource.\n\nAvailable resources: " + strings.Join(deleteResourceNames(), ", "),
-		Args:  cobra.ExactArgs(2),
+		Long:  "Delete a resource.\n\nNAME is required, except for resources there is only one of per scope\n(e.g. a service's incident document template).\n\nAvailable resources: " + strings.Join(deleteResourceNames(), ", "),
+		Args:  cobra.RangeArgs(1, 2),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
 				return deleteResourceNames(), cobra.ShellCompDirectiveNoFileComp
@@ -41,6 +50,10 @@ func newDeleteCmd() *cobra.Command {
 			}
 			if r.Delete == nil {
 				return fmt.Errorf("deleting %s is not supported (available: %s)", args[0], strings.Join(deleteResourceNames(), ", "))
+			}
+			name, err := r.ItemName(args[1:])
+			if err != nil {
+				return err
 			}
 
 			s, err := factory.Settings()
@@ -56,11 +69,11 @@ func newDeleteCmd() *cobra.Command {
 				return err
 			}
 
-			if err := r.Delete(ctx, c, scope, args[1]); err != nil {
+			if err := r.Delete(ctx, c, scope, name); err != nil {
 				return err
 			}
 			// The API returns no body, so there is nothing for -o json|yaml to print.
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s %q deleted\n", r.Singular(), args[1])
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s deleted\n", itemLabel(r, name))
 			return err
 		},
 	}

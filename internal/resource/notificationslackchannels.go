@@ -14,9 +14,10 @@ import (
 // notificationSlackChannels is a singleton per service: the service identifies
 // it, so it has no NAME and no Get.
 var notificationSlackChannels = Resource{
-	Name:    "notificationslackchannels",
-	Aliases: []string{"notificationslackchannel", "nsc"},
-	List:    listNotificationSlackChannels,
+	Name:      "notificationslackchannels",
+	Aliases:   []string{"notificationslackchannel", "nsc"},
+	Singleton: true,
+	List:      listNotificationSlackChannels,
 }
 
 func listNotificationSlackChannels(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {

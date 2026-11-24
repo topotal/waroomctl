@@ -11,9 +11,10 @@ import (
 // incidentDocumentTemplates is a singleton per service: `-s/--service` picks
 // it, so there is no NAME and no single-item Get.
 var incidentDocumentTemplates = Resource{
-	Name:    "incidentdocumenttemplates",
-	Aliases: []string{"incidentdocumenttemplate", "incdoctmpl"},
-	List:    listIncidentDocumentTemplates,
+	Name:      "incidentdocumenttemplates",
+	Aliases:   []string{"incidentdocumenttemplate", "incdoctmpl"},
+	Singleton: true,
+	List:      listIncidentDocumentTemplates,
 }
 
 func listIncidentDocumentTemplates(ctx context.Context, c *waroom.Client, o GetOptions) (printer.Table, error) {

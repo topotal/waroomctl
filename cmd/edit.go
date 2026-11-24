@@ -35,7 +35,7 @@ func newEditCmd() *cobra.Command {
 	var scope resource.Scope
 
 	cmd := &cobra.Command{
-		Use:   "edit RESOURCE NAME",
+		Use:   "edit RESOURCE [NAME]",
 		Short: "Edit a resource in your editor",
 		Long: `Edit a resource in your editor.
 
@@ -45,8 +45,11 @@ sends the changed fields. Leaving the file unchanged or emptying it cancels the
 edit. If the update fails, the editor reopens with the error at the top; save
 it unchanged to give up.
 
+NAME is required, except for resources there is only one of per scope (e.g. a
+service's incident document template).
+
 Available resources: ` + strings.Join(editResourceNames(), ", "),
-		Args: cobra.ExactArgs(2),
+		Args: cobra.RangeArgs(1, 2),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
 				return editResourceNames(), cobra.ShellCompDirectiveNoFileComp
@@ -60,6 +63,10 @@ Available resources: ` + strings.Join(editResourceNames(), ", "),
 			}
 			if r.Edit == nil {
 				return fmt.Errorf("editing %s is not supported (available: %s)", args[0], strings.Join(editResourceNames(), ", "))
+			}
+			name, err := r.ItemName(args[1:])
+			if err != nil {
+				return err
 			}
 
 			s, err := factory.Settings()
@@ -75,7 +82,7 @@ Available resources: ` + strings.Join(editResourceNames(), ", "),
 				return err
 			}
 
-			doc, err := r.Edit.Fetch(ctx, c, scope, args[1])
+			doc, err := r.Edit.Fetch(ctx, c, scope, name)
 			if err != nil {
 				return err
 			}
@@ -84,7 +91,7 @@ Available resources: ` + strings.Join(editResourceNames(), ", "),
 				return err
 			}
 			t, err := editDocument(cmd, r.Singular(), orig, func(edited []byte) (printer.Table, error) {
-				return r.Edit.Update(ctx, c, scope, args[1], orig, edited)
+				return r.Edit.Update(ctx, c, scope, name, orig, edited)
 			})
 			if errors.Is(err, errEditCancelled) {
 				_, err = fmt.Fprintln(cmd.ErrOrStderr(), "Edit cancelled, no changes made.")
@@ -94,7 +101,7 @@ Available resources: ` + strings.Join(editResourceNames(), ", "),
 				return err
 			}
 			if globals.output == "" || globals.output == "table" {
-				_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s %q edited\n", r.Singular(), args[1])
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s edited\n", itemLabel(r, name))
 				return err
 			}
 			return printer.Print(cmd.OutOrStdout(), globals.output, t)

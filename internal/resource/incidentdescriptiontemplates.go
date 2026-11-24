@@ -11,9 +11,10 @@ import (
 // incidentDescriptionTemplates is an organization-wide singleton: `get` takes
 // no NAME and no scope flag.
 var incidentDescriptionTemplates = Resource{
-	Name:    "incidentdescriptiontemplates",
-	Aliases: []string{"incidentdescriptiontemplate", "incdesctmpl"},
-	List:    listIncidentDescriptionTemplates,
+	Name:      "incidentdescriptiontemplates",
+	Aliases:   []string{"incidentdescriptiontemplate", "incdesctmpl"},
+	Singleton: true,
+	List:      listIncidentDescriptionTemplates,
 }
 
 func listIncidentDescriptionTemplates(ctx context.Context, c *waroom.Client, _ GetOptions) (printer.Table, error) {

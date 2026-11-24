@@ -118,12 +118,14 @@ Implications for work here:
   `kubectl create deployment`) so each shows only the flags its resource registers. NAME is
   required unless the resource sets `CreateWithoutName`. Completion and the error for unsupported
   resources list only resources with a `Create` func.
-- `cmd/delete.go` — `delete RESOURCE NAME`. Prints `<resource> "<name>" deleted` (the API returns
-  no body, so `-o` does not apply). Completion and the error for unsupported resources list only
+- `cmd/delete.go` — `delete RESOURCE [NAME]`. NAME is required unless the resource sets
+  `Singleton`. Prints `<resource> "<name>" deleted` (`<resource> deleted` for a singleton; the API
+  returns no body, so `-o` does not apply). Completion and the error for unsupported resources list only
   resources with a `Delete` func.
-- `cmd/edit.go` — `edit RESOURCE NAME`, like `kubectl edit`: opens the item's writable fields as YAML
-  in the editor (`$WAROOMCTL_EDITOR`, `$EDITOR`, then vi), sends the changed fields, and reopens the
-  editor with the error when the update fails. Prints `<resource> "<name>" edited` in table mode and
+- `cmd/edit.go` — `edit RESOURCE [NAME]`, like `kubectl edit`: opens the item's writable fields as
+  YAML in the editor (`$WAROOMCTL_EDITOR`, `$EDITOR`, then vi), sends the changed fields, and reopens
+  the editor with the error when the update fails. NAME is required unless the resource sets
+  `Singleton`. Prints `<resource> "<name>" edited` in table mode and
   the updated object with `-o json|yaml`. Completion and the error for unsupported resources list
   only resources with an `Edit`.
 - `internal/editor/` — launches the editor command through the shell.
@@ -178,8 +180,11 @@ entry holding the funcs below, and add it to `registry` in `resource.go`. Tests 
   `--service is required for labels (or set a service in the context)`). When the API assigns the
   item's key (e.g. runbook rules get a UUID), set `CreateWithoutName: true`: `create` then takes no
   NAME and passes `""`, and the fields come from flags.
-- **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required and identifies one item;
-  never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
+- **Singletons**: when there is one item per scope (per service, like incident document templates,
+  or per organization, like the incident description template), set `Singleton: true`. `get` lists
+  it without NAME, and `delete` / `edit` take no NAME and pass `""`; the scope flags identify it.
+- **delete**: `deleteXxx(ctx, c, Scope, name) error`. NAME is required (unless `Singleton`) and
+  identifies one item; never delete "all". Validate required flags and NAME (e.g. UUID parsing) before calling the API.
 - **edit**: an `&Editor{Fetch: fetchXxxEdit, Update: updateXxx}`. `fetchXxxEdit(ctx, c, Scope, name)`
   returns a struct of only the fields the update API takes (`xxxEdit`); the verb opens it as YAML.
   `updateXxx(ctx, c, Scope, name, orig, edited)` gets both documents as JSON, decodes the edited one

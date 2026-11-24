@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"strings"
 
@@ -47,7 +48,7 @@ type labelCreateOptions struct {
 func newCreateLabel(fs *pflag.FlagSet, s *Scope) CreateFunc {
 	var color string
 	addServiceFlag(fs, s)
-	fs.StringVar(&color, "color", "", "Label color as a 6-digit hex code, with or without a leading # (required)")
+	fs.StringVar(&color, "color", "", "Label color as a 6-digit hex code, with or without a leading # (random if omitted)")
 	return func(ctx context.Context, c *waroom.Client, name string) (printer.Table, error) {
 		return createLabel(ctx, c, labelCreateOptions{service: s.Service, color: color}, name)
 	}
@@ -55,14 +56,20 @@ func newCreateLabel(fs *pflag.FlagSet, s *Scope) CreateFunc {
 
 var hexColor = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
 
+// randomColor picks the color for a label created without --color. It is a
+// variable so tests can fix it.
+var randomColor = func() string {
+	return fmt.Sprintf("%06x", rand.IntN(0x1000000))
+}
+
 func createLabel(ctx context.Context, c *waroom.Client, o labelCreateOptions, name string) (printer.Table, error) {
 	if o.service == "" {
 		return printer.Table{}, fmt.Errorf("--service is required for labels (or set a service in the context)")
 	}
 	// The API takes the color without "#", but `get labels` prints it with one.
 	color := strings.TrimPrefix(o.color, "#")
-	if color == "" {
-		return printer.Table{}, fmt.Errorf("--color is required for labels")
+	if o.color == "" {
+		color = randomColor()
 	}
 	if !hexColor.MatchString(color) {
 		return printer.Table{}, fmt.Errorf("invalid --color %q: want a 6-digit hex code such as #ff0000", o.color)

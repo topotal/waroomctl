@@ -80,6 +80,7 @@ Examples:
   waroomctl delete actionitem <uuid> --incident <incident-uuid>
   waroomctl create runbook my-runbook -f runbook.md
   waroomctl edit runbook my-runbook
+  waroomctl describe runbook my-runbook
   waroomctl delete runbook my-runbook
   waroomctl create postmortemtemplate --title "Default" -f template.md
   waroomctl describe postmortemtemplate <uuid>

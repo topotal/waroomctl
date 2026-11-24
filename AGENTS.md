@@ -8,35 +8,7 @@ waroomctl is a kubectl-like CLI for the [Waroom](https://waroom.com/) API, built
 [cobra](https://github.com/spf13/cobra) on top of
 [waroom-client-go](https://github.com/topotal/waroom-client-go).
 
-```sh
-waroomctl get incidents
-waroomctl get incident <uuid> -o yaml
-waroomctl describe postmortem <uuid>
-waroomctl get labels --service my-service
-waroomctl create service my-service
-waroomctl create label my-label --service my-service --color "#ff0000"
-waroomctl edit label my-label --service my-service
-waroomctl edit postmortemdefaulttemplate
-waroomctl describe postmortemdefaulttemplate
-waroomctl delete label my-label --service my-service
-waroomctl create runbookrule --service my-service --pattern "^DB" --priority 10 --runbook my-runbook
-waroomctl delete runbookrule <uuid> --service my-service
-waroomctl get actionitems --incident <incident-uuid>
-waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
-waroomctl delete actionitem <uuid> --incident <incident-uuid>
-waroomctl create runbook my-runbook -f runbook.md
-waroomctl edit runbook my-runbook
-waroomctl describe runbook my-runbook
-waroomctl delete runbook my-runbook
-waroomctl create postmortemtemplate --title "Default" -f template.md
-waroomctl describe postmortemtemplate <uuid>
-waroomctl edit postmortemtemplate <uuid>
-waroomctl delete postmortemtemplate <uuid>
-waroomctl edit incidentdescriptiontemplate
-waroomctl delete incidentdescriptiontemplate
-waroomctl edit architecturecontext --service my-service
-waroomctl describe architecturecontext --service my-service
-```
+Usage examples live in the root command's help (`Long` in `cmd/root.go`, shown by `waroomctl --help`).
 
 Settings are resolved as flag > environment variable > current context > default:
 

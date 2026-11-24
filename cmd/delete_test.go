@@ -57,6 +57,27 @@ func TestDeleteCmdContextService(t *testing.T) {
 	assert.Equal(t, `label "`+testLabelUUID+`" deleted`+"\n", out.String())
 }
 
+// TestDeleteCmdIncidentDocumentTemplate checks that a service-scoped singleton
+// is deleted without NAME, identified by -s alone.
+func TestDeleteCmdIncidentDocumentTemplate(t *testing.T) {
+	var gotMethod, gotPath string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}, "")
+
+	var out bytes.Buffer
+	cmd := newDeleteCmd()
+	cmd.SetArgs([]string{"incidentdocumenttemplate", "-s", "example-service"})
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	require.NoError(t, cmd.Execute())
+
+	assert.Equal(t, http.MethodDelete, gotMethod)
+	assert.Equal(t, "/api/v0/services/example-service/incident_document_template", gotPath)
+	assert.Equal(t, "incidentdocumenttemplate deleted\n", out.String())
+}
+
 func TestDeleteCmdUnsupportedResource(t *testing.T) {
 	tests := []struct {
 		args    []string
@@ -65,6 +86,7 @@ func TestDeleteCmdUnsupportedResource(t *testing.T) {
 		{[]string{"incidents", "x"}, `deleting incidents is not supported`},
 		{[]string{"nope", "x"}, `unknown resource "nope"`},
 		{[]string{"label"}, `NAME is required for labels`},
+		{[]string{"incidentdocumenttemplate", "x", "-s", "example-service"}, `incidentdocumenttemplates takes no NAME`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.args[0], func(t *testing.T) {
@@ -91,9 +113,9 @@ func TestItemLabel(t *testing.T) {
 	assert.Equal(t, "architecturecontext", itemLabel(ac, ""))
 }
 
-// TestDeleteCmdSingleton checks that a singleton is deleted without NAME and
-// rejects one.
-func TestDeleteCmdSingleton(t *testing.T) {
+// TestDeleteCmdIncidentDescriptionTemplate checks that an organization-wide
+// singleton is deleted without NAME and rejects one.
+func TestDeleteCmdIncidentDescriptionTemplate(t *testing.T) {
 	var gotMethod, gotPath string
 	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		gotMethod, gotPath = r.Method, r.URL.Path

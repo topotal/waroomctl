@@ -181,7 +181,7 @@ func fakePostmortemDefaultTemplateAPI(t *testing.T) *[]string {
 }
 
 // A singleton takes no NAME.
-func TestEditCmdSingleton(t *testing.T) {
+func TestEditCmdPostmortemDefaultTemplate(t *testing.T) {
 	patches := fakePostmortemDefaultTemplateAPI(t)
 	useEditor(t, `
 grep -q 'Summary' "$1" || exit 1
@@ -195,7 +195,7 @@ printf 'blob: |\n  # Summary\n\n  ## Impact\n' > "$1"
 	assert.JSONEq(t, `{"blob": "# Summary\n\n## Impact\n"}`, (*patches)[0])
 }
 
-func TestEditCmdSingletonRejectsName(t *testing.T) {
+func TestEditCmdPostmortemDefaultTemplateRejectsName(t *testing.T) {
 	patches := fakePostmortemDefaultTemplateAPI(t)
 
 	_, _, err := runEdit(t, "postmortemdefaulttemplate", "x")
@@ -210,6 +210,7 @@ func TestEditCmdUnsupportedResource(t *testing.T) {
 		{[]string{"users", "x"}, `editing users is not supported`},
 		{[]string{"nope", "x"}, `unknown resource "nope"`},
 		{[]string{"label"}, `NAME is required for labels`},
+		{[]string{"incidentdocumenttemplate", "x", "-s", "example-service"}, `incidentdocumenttemplates takes no NAME`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.args[0], func(t *testing.T) {
@@ -230,9 +231,10 @@ func TestStripHeader(t *testing.T) {
 	assert.Empty(t, stripHeader([]byte("# only a comment")))
 }
 
-// TestEditCmdSingleton checks that a singleton is edited without NAME, prints
-// the updated object with -o json, and rejects a NAME.
-func TestEditCmdSingleton(t *testing.T) {
+// TestEditCmdIncidentDescriptionTemplate checks that an organization-wide
+// singleton is edited without NAME, prints the updated object with -o json, and
+// rejects a NAME.
+func TestEditCmdIncidentDescriptionTemplate(t *testing.T) {
 	var patches []string
 	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v0/incident_description_template", r.URL.Path)
@@ -269,4 +271,35 @@ printf 'blob: |\n  ## Summary\n\n  ## Impact\n' > "$1"
 	_, _, err = runEdit(t, "incidentdescriptiontemplate", "x")
 	assert.ErrorContains(t, err, "incidentdescriptiontemplates takes no NAME")
 	assert.Len(t, patches, 2)
+}
+
+// TestEditCmdIncidentDocumentTemplate checks that a service-scoped singleton is
+// edited without NAME, identified by -s alone.
+func TestEditCmdIncidentDocumentTemplate(t *testing.T) {
+	const path = "/api/v0/services/example-service/incident_document_template"
+	var patches []string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, path, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method {
+		case http.MethodGet:
+			io.WriteString(w, `{"blob": "# Example template\n"}`)
+		case http.MethodPatch:
+			b, _ := io.ReadAll(r.Body)
+			patches = append(patches, string(b))
+			io.WriteString(w, `{"blob": "# Edited template\n"}`)
+		default:
+			assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+		}
+	}, "")
+	useEditor(t, `
+grep -q '^blob: |$' "$1" || exit 1
+printf 'blob: |\n  # Edited template\n' > "$1"
+`)
+
+	out, _, err := runEdit(t, "incidentdocumenttemplate", "-s", "example-service")
+	require.NoError(t, err)
+	assert.Equal(t, "incidentdocumenttemplate edited\n", out)
+	require.Len(t, patches, 1)
+	assert.JSONEq(t, `{"incident_document_template": {"blob": "# Edited template\n"}}`, patches[0])
 }

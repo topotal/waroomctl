@@ -13,6 +13,8 @@ waroomctl delete label my-label --service my-service
 waroomctl get actionitems --incident <incident-uuid>
 waroomctl create actionitem "Fix the alert threshold" --incident <incident-uuid>
 waroomctl delete actionitem <uuid> --incident <incident-uuid>
+waroomctl create runbook my-runbook -f runbook.md
+waroomctl delete runbook my-runbook
 ```
 
 ## Contexts

@@ -1,0 +1,121 @@
+package resource
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const createdRunbookJSON = `{"runbook": {
+	"namespace": "/example-runbook",
+	"blob": "# Example\n",
+	"created_at": "2025-01-01T00:00:00Z",
+	"updated_at": "2025-01-01T00:00:00Z"
+}}`
+
+func TestCreateRunbook(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "runbook.md")
+	require.NoError(t, os.WriteFile(file, []byte("# Example\n"), 0o600))
+
+	tests := []struct {
+		name string
+		opts runbookCreateOptions
+		arg  string
+	}{
+		{"file", runbookCreateOptions{filename: file}, "example-runbook"},
+		{"stdin", runbookCreateOptions{filename: "-", stdin: strings.NewReader("# Example\n")}, "example-runbook"},
+		{"leading slash", runbookCreateOptions{filename: file}, "/example-runbook"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotPath, gotBody string
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				b, _ := io.ReadAll(r.Body)
+				gotBody = string(b)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusCreated)
+				io.WriteString(w, createdRunbookJSON)
+			})
+
+			tbl, err := createRunbook(context.Background(), c, tt.opts, tt.arg)
+			require.NoError(t, err)
+
+			assert.Equal(t, http.MethodPost, gotMethod)
+			assert.Equal(t, "/api/v0/runbooks", gotPath)
+			assert.JSONEq(t, `{"runbook": {"namespace": "/example-runbook", "blob": "# Example\n"}}`, gotBody)
+			assert.Equal(t, []string{"NAMESPACE", "CREATED", "UPDATED"}, tbl.Headers)
+			require.Len(t, tbl.Rows, 1)
+			row := tbl.Rows[0]
+			assert.Equal(t, "/example-runbook", row[0])
+			assert.NotEmpty(t, row[1], "CREATED")
+			assert.NotEmpty(t, row[2], "UPDATED")
+			assert.NotNil(t, tbl.Raw)
+		})
+	}
+}
+
+func TestCreateRunbookValidation(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty.md")
+	require.NoError(t, os.WriteFile(empty, []byte("\n"), 0o600))
+
+	tests := []struct {
+		name    string
+		opts    runbookCreateOptions
+		wantErr string
+	}{
+		{"missing filename", runbookCreateOptions{}, "-f/--filename is required for runbooks"},
+		{"missing file", runbookCreateOptions{filename: filepath.Join(t.TempDir(), "missing.md")}, "no such file"},
+		{"empty file", runbookCreateOptions{filename: empty}, "is empty"},
+		{"empty stdin", runbookCreateOptions{filename: "-", stdin: strings.NewReader("")}, "is empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+			})
+			_, err := createRunbook(context.Background(), c, tt.opts, "example-runbook")
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestDeleteRunbook(t *testing.T) {
+	for _, name := range []string{"example/recovery", "/example/recovery"} {
+		t.Run(name, func(t *testing.T) {
+			var gotMethod, gotPath string
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				w.WriteHeader(http.StatusNoContent)
+			})
+
+			require.NoError(t, deleteRunbook(context.Background(), c, Scope{}, name))
+			assert.Equal(t, http.MethodDelete, gotMethod)
+			assert.Equal(t, "/api/v0/runbooks/example/recovery", gotPath)
+		})
+	}
+}
+
+func TestDeleteRunbookErrors(t *testing.T) {
+	t.Run("empty namespace", func(t *testing.T) {
+		c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+		})
+		assert.ErrorContains(t, deleteRunbook(context.Background(), c, Scope{}, "/"), "invalid runbook namespace")
+	})
+	t.Run("not found", func(t *testing.T) {
+		c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			io.WriteString(w, `{"error": "Not found"}`)
+		})
+		assert.ErrorContains(t, deleteRunbook(context.Background(), c, Scope{}, "missing"), "404")
+	})
+}

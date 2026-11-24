@@ -90,3 +90,32 @@ func TestItemLabel(t *testing.T) {
 	ac, _ := resource.Lookup("architecturecontext")
 	assert.Equal(t, "architecturecontext", itemLabel(ac, ""))
 }
+
+// TestDeleteCmdSingleton checks that a singleton is deleted without NAME and
+// rejects one.
+func TestDeleteCmdSingleton(t *testing.T) {
+	var gotMethod, gotPath string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}, "")
+
+	var out bytes.Buffer
+	cmd := newDeleteCmd()
+	cmd.SetArgs([]string{"incidentdescriptiontemplate"})
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	require.NoError(t, cmd.Execute())
+
+	assert.Equal(t, http.MethodDelete, gotMethod)
+	assert.Equal(t, "/api/v0/incident_description_template", gotPath)
+	assert.Equal(t, "incidentdescriptiontemplate deleted\n", out.String())
+
+	gotMethod = ""
+	cmd = newDeleteCmd()
+	cmd.SetArgs([]string{"incidentdescriptiontemplate", "x"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	assert.ErrorContains(t, cmd.Execute(), "incidentdescriptiontemplates takes no NAME")
+	assert.Empty(t, gotMethod)
+}

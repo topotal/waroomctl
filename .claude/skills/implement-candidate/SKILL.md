@@ -48,7 +48,8 @@ A 404 on `get users` usually means `WAROOM_BASE_URL` includes `/api/v0`; tell th
 If the variables are not in the environment, try `direnv exec "$(git rev-parse --path-format=absolute --git-common-dir)/.." <same command>`. If that does not help, ask the user to set them; never ask for or write the values yourself, and never print the API key.
 
 - `OK` → show the endpoint host and ask once, now:
-  - whether the live check may run against this endpoint, and
+  - whether the live check may run against this endpoint,
+  - for a service-scoped resource (`-s/--service`), which service (`SERVICE`) to use (propose the context's service if it has one, but have the user confirm it), and
   - if `verb` changes state (`create`, `delete`, `edit`, ...), whether it may create / change / delete real objects there (test objects are named `waroomctl-test-<random>` and cleaned up).
   Ask here rather than in step 6 so a `/goal` run is not blocked midway. Then continue.
 - `NG` → show the message and ask the user to either start Waroom / fix the env vars and rerun the check, or continue without the live check. Do not start Waroom yourself.
@@ -102,6 +103,8 @@ Fix everything until `task ci` passes.
 ## 6. Live check
 
 Run only if the user agreed in step 0, and rerun the connectivity check first (it must be `OK`). Never print the API key.
+
+For a service-scoped resource, pass `-s "$SERVICE"` explicitly to every command, including cleanup. Never rely on the context's service: it applies silently and can change between the create and the later get / delete, so test objects could land in, or be looked up in, the wrong service.
 
 - `get`: run the list (and single-item) form with the default table and `-o json`, and check the output looks right.
 - State-changing verbs (only if the user allowed it): create a `waroomctl-test-<random>` object, check it with `get`, change / delete it, and confirm the result. Clean up everything you created; if the resource has no delete in waroomctl, use the client method from a throwaway `go run` program in the scratchpad or tell the user exactly what to delete by hand.

@@ -66,6 +66,7 @@ managed with "waroomctl config".
 Examples:
   waroomctl get incidents
   waroomctl get incident <uuid> -o yaml
+  waroomctl describe postmortem <uuid>
   waroomctl get labels --service my-service
   waroomctl create service my-service
   waroomctl create label my-label --service my-service --color "#ff0000"

@@ -25,7 +25,7 @@ func createResourceNames() []string {
 // `kubectl create deployment`, so each shows only its own flags.
 func newCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "create RESOURCE NAME",
+		Use:   "create RESOURCE [NAME]",
 		Short: "Create a resource",
 		Long:  "Create a resource.\n\nAvailable resources: " + strings.Join(createResourceNames(), ", "),
 		// Reached only when args[0] is not a subcommand.
@@ -52,11 +52,15 @@ func newCreateCmd() *cobra.Command {
 func newCreateResourceCmd(r resource.Resource) *cobra.Command {
 	var scope resource.Scope
 
+	use, nargs := r.Singular()+" NAME", cobra.ExactArgs(1)
+	if r.CreateWithoutName {
+		use, nargs = r.Singular(), cobra.NoArgs
+	}
 	cmd := &cobra.Command{
-		Use:     r.Singular() + " NAME",
+		Use:     use,
 		Aliases: append([]string{r.Name}, r.Aliases[1:]...),
 		Short:   "Create a " + r.Singular(),
-		Args:    cobra.ExactArgs(1),
+		Args:    nargs,
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		},
@@ -76,7 +80,11 @@ func newCreateResourceCmd(r resource.Resource) *cobra.Command {
 			return err
 		}
 
-		t, err := create(ctx, c, args[0])
+		var name string
+		if len(args) > 0 {
+			name = args[0]
+		}
+		t, err := create(ctx, c, name)
 		if err != nil {
 			return err
 		}

@@ -97,3 +97,30 @@ func TestCreateResourceNames(t *testing.T) {
 	assert.Contains(t, got, "service")
 	assert.NotContains(t, got, "incident")
 }
+
+// TestCreateCmdWithoutName checks a resource whose API assigns the key: its
+// subcommand takes no NAME and its flags reach the create func.
+func TestCreateCmdWithoutName(t *testing.T) {
+	var gotPath string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		io.WriteString(w, `{"uuid": "00000000-0000-0000-0000-000000000001", "pattern": "^example", "target": "title", "priority": 1, "runbook_namespace": "/default", "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T00:00:00Z"}`)
+	}, "")
+
+	var out bytes.Buffer
+	cmd := newCreateCmd()
+	cmd.SetArgs([]string{"runbookrule", "-s", "example-service", "--pattern", "^example", "--priority", "1", "--runbook", "default"})
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	require.NoError(t, cmd.Execute())
+	assert.Equal(t, "/api/v0/services/example-service/runbook_rules", gotPath)
+	assert.Contains(t, out.String(), "^example")
+
+	cmd = newCreateCmd()
+	cmd.SetArgs([]string{"runbookrule", "extra", "-s", "example-service"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	assert.ErrorContains(t, cmd.Execute(), `unknown command "extra"`)
+}

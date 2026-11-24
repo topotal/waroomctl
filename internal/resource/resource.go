@@ -64,8 +64,11 @@ type Resource struct {
 	// it needs to s, and returns the func that creates an item. Each resource
 	// declares its flags so `create <resource> --help` shows only those.
 	Create func(fs *pflag.FlagSet, s *Scope) CreateFunc
-	Delete func(ctx context.Context, c *waroom.Client, s Scope, name string) error
-	Edit   *Editor
+	// CreateWithoutName is true when the API assigns the item's key (e.g. a
+	// UUID), so `create` takes no NAME and passes "" to the CreateFunc.
+	CreateWithoutName bool
+	Delete            func(ctx context.Context, c *waroom.Client, s Scope, name string) error
+	Edit              *Editor
 }
 
 // Singular returns the singular name.

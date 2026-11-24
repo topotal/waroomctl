@@ -229,3 +229,44 @@ func TestStripHeader(t *testing.T) {
 	assert.Equal(t, "name: x\n# kept\n", string(stripHeader(append(editHeader("label", assert.AnError), "name: x\n# kept\n"...))))
 	assert.Empty(t, stripHeader([]byte("# only a comment")))
 }
+
+// TestEditCmdSingleton checks that a singleton is edited without NAME, prints
+// the updated object with -o json, and rejects a NAME.
+func TestEditCmdSingleton(t *testing.T) {
+	var patches []string
+	useFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/v0/incident_description_template", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method {
+		case http.MethodGet:
+			io.WriteString(w, `{"blob": "## Summary\n"}`)
+		case http.MethodPatch:
+			b, _ := io.ReadAll(r.Body)
+			patches = append(patches, string(b))
+			io.WriteString(w, `{"blob": "## Summary\n\n## Impact\n"}`)
+		default:
+			assert.Fail(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
+		}
+	}, "")
+	useEditor(t, `
+grep -q '## Summary' "$1" || exit 1
+printf 'blob: |\n  ## Summary\n\n  ## Impact\n' > "$1"
+`)
+
+	out, _, err := runEdit(t, "incidentdescriptiontemplate")
+	require.NoError(t, err)
+	assert.Equal(t, "incidentdescriptiontemplate edited\n", out)
+	require.Len(t, patches, 1)
+	assert.JSONEq(t, `{"incident_description_template": {"blob": "## Summary\n\n## Impact\n"}}`, patches[0])
+
+	origOutput := globals.output
+	globals.output = "json"
+	t.Cleanup(func() { globals.output = origOutput })
+	out, _, err = runEdit(t, "incidentdescriptiontemplate")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"blob": "## Summary\n\n## Impact\n"}`, out)
+
+	_, _, err = runEdit(t, "incidentdescriptiontemplate", "x")
+	assert.ErrorContains(t, err, "incidentdescriptiontemplates takes no NAME")
+	assert.Len(t, patches, 2)
+}

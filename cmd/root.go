@@ -80,7 +80,9 @@ Examples:
   waroomctl create runbook my-runbook -f runbook.md
   waroomctl delete runbook my-runbook
   waroomctl create postmortemtemplate --title "Default" -f template.md
-  waroomctl delete postmortemtemplate <uuid>`,
+  waroomctl delete postmortemtemplate <uuid>
+  waroomctl edit incidentdescriptiontemplate
+  waroomctl delete incidentdescriptiontemplate`,
 	SilenceUsage: true,
 	Version:      version,
 }

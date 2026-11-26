@@ -64,14 +64,23 @@ task ci     # same checks as CI: gofmt, vet, build, test
 
 Unit tests do not talk to Waroom. To check a command against a real one (a local Waroom, a staging
 environment, or a test organization of your own), keep one [context](README.md#contexts) per
-environment and set `base-url` explicitly so you do not hit the default endpoint by accident:
+environment and set `base-url` explicitly so you do not hit the default endpoint by accident. For
+example, `~/.config/waroomctl/config.yaml`:
+
+```yaml
+current-context: local
+contexts:
+  - name: local
+    base-url: http://localhost:3001
+    api-key-env: LOCAL_WAROOM_API_KEY
+    service: <service>
+  - name: staging
+    base-url: https://<staging-host>
+    api-key-env: STAGING_WAROOM_API_KEY
+```
 
 ```shell
-waroomctl config set-context local --base-url http://localhost:3001 --api-key-env LOCAL_WAROOM_API_KEY --service <service>
-waroomctl config set-context staging --base-url https://<staging-host> --api-key-env STAGING_WAROOM_API_KEY
-waroomctl config use-context local
-waroomctl config get-contexts                        # check which endpoint the current context uses
-
+task run -- config get-contexts                       # check which endpoint the current context uses
 task run -- get users --per-page 1                    # current context (local)
 task run -- get users --per-page 1 --context staging  # one command against staging
 ```

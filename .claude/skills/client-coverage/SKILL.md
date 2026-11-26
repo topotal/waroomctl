@@ -84,7 +84,7 @@ gh issue view <number> --json closedAt,comments \
 - **Reason**: summarize the last comment up to the close time in one line. If there is no comment, write "No reason given" (a not-planned close without a reason should be revisited)
 - **Reconsider flag**: if the version in the issue body's `client:` line differs from the currently pinned version, and the listed methods' signatures changed in between, mark it "Reconsider". Get both versions' sources with `GOWORK=off go mod download -json <mod>@<ver>` and compare
 
-Also look for the tracking issue (the open issue whose body contains `<!-- client-coverage: tracking -->`, titled 「実装予定コマンド」). If there is none, propose creating it in step 5.
+Also look for the tracking issue (the open issue whose body contains `<!-- client-coverage: tracking -->`, titled "Planned commands"). If there is none, propose creating it in step 5.
 
 ### 4. Report
 

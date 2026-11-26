@@ -8,24 +8,17 @@ For usage, see the [README](README.md). Command design and code layout rules are
 
 - [Go](https://golang.org/doc/install) (version in `go.mod`)
 - [Task](https://taskfile.dev/)
-- Access to the private [`waroom-client-go`](https://github.com/topotal/waroom-client-go) repository
 
 ## Dependency on `waroom-client-go`
 
-waroomctl calls the Waroom API through `waroom-client-go`, pinned to a tagged version in `go.mod`.
-It is private, so Go fetches it directly from GitHub with your git credentials
-(`GOPRIVATE=github.com/topotal/*`, set in `Taskfile.yaml`). To update the pinned version:
+waroomctl calls the Waroom API through
+[`waroom-client-go`](https://github.com/topotal/waroom-client-go), pinned to a tagged version in
+`go.mod`. To update the pinned version:
 
 ```shell
 GOWORK=off go get github.com/topotal/waroom-client-go@<version>
 task tidy
 ```
-
-> [!TIP]
-> Go fetches the module over HTTPS even if your clones use SSH. If `go get` hangs, the git
-> credential helper is usually waiting on the macOS keychain. Either let `gh` handle GitHub
-> credentials (`gh auth setup-git`) or rewrite the URL to SSH:
-> `git config --global url."ssh://git@github.com/topotal/".insteadOf https://github.com/topotal/`
 
 ## Using a Local `waroom-client-go`
 
@@ -69,14 +62,22 @@ task ci     # same checks as CI: gofmt, vet, build, test
 
 ### Checking against a running Waroom
 
-Unit tests do not talk to Waroom. To check a command against a real one (usually a local Waroom),
-set the connection explicitly so you do not hit the default endpoint by accident:
+Unit tests do not talk to Waroom. To check a command against a real one (a local Waroom, a staging
+environment, or a test organization of your own), keep one [context](README.md#contexts) per
+environment and set `base-url` explicitly so you do not hit the default endpoint by accident:
 
 ```shell
-export WAROOM_BASE_URL=http://localhost:3001   # host only; the client adds /api/v0
-export WAROOM_API_KEY=<your-api-key>
-task run -- get users --per-page 1
+waroomctl config set-context local --base-url http://localhost:3001 --api-key-env LOCAL_WAROOM_API_KEY --service <service>
+waroomctl config set-context staging --base-url https://<staging-host> --api-key-env STAGING_WAROOM_API_KEY
+waroomctl config use-context local
+waroomctl config get-contexts                        # check which endpoint the current context uses
+
+task run -- get users --per-page 1                    # current context (local)
+task run -- get users --per-page 1 --context staging  # one command against staging
 ```
+
+`base-url` is the host only; the client adds `/api/v0`. Leave `WAROOM_API_KEY` and
+`WAROOM_BASE_URL` unset while using contexts, since they override every context.
 
 > [!WARNING]
 > State-changing commands (`create`, `delete`, `edit`) change real data in the target
@@ -95,7 +96,7 @@ There is no automated E2E suite yet.
 ### Test data that cannot be cleaned up or set up through the API
 
 Most resources can be created and deleted by waroomctl itself during a check. The following
-cannot, so prepare them once per Waroom environment and reuse them:
+cannot, so prepare them once per Waroom environment (or test organization) and reuse them:
 
 | Resource | Why | How to prepare |
 | --- | --- | --- |

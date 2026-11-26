@@ -4,6 +4,18 @@ A kubectl-like CLI for the [Waroom](https://waroom.com/) API.
 
 Run `waroomctl --help` for usage examples, and `waroomctl VERB --help` for each command.
 
+## Installation
+
+Download the archive for your OS and architecture (linux / darwin / windows, amd64 / arm64) from
+[GitHub Releases](https://github.com/topotal/waroomctl/releases), extract it, and put `waroomctl`
+on your `PATH`.
+
+Or build it from source with Go (version in `go.mod`):
+
+```sh
+go install github.com/topotal/waroomctl@latest
+```
+
 ## Getting started
 
 All you need is a Waroom API key in `WAROOM_API_KEY`:
@@ -32,9 +44,9 @@ waroomctl config set-context other --api-key-env OTHER_WAROOM_API_KEY --service 
 waroomctl config use-context other
 ```
 
-The `WAROOM_API_KEY` environment variable takes precedence over the context, so while it is set
-every context uses it. To switch between API keys, have each context read its own variable (or use
-`--api-key-command`) and leave `WAROOM_API_KEY` unset:
+The `WAROOM_API_KEY` and `WAROOM_BASE_URL` environment variables take precedence over the context,
+so while they are set every context uses them. To switch between API keys, have each context read
+its own variable (or use `--api-key-command`) and leave `WAROOM_API_KEY` unset:
 
 ```sh
 waroomctl config set-context default --api-key-env DEFAULT_WAROOM_API_KEY
@@ -58,30 +70,29 @@ current-context: default
 Manage more contexts with the other `config` subcommands:
 
 ```sh
-waroomctl config set-context local --base-url http://localhost:3001 --api-key-env WAROOM_API_KEY_LOCAL --service my-service
-waroomctl config set-context prod --api-key-command "op read op://<vault>/<item>/api-key"
-waroomctl config use-context local
+waroomctl config set-context org-a --api-key-env ORG_A_WAROOM_API_KEY --service my-service
+waroomctl config set-context org-b --api-key-command "op read op://<vault>/<item>/api-key"
+waroomctl config use-context org-a
 waroomctl config set-context --current --service other-service
 waroomctl config get-contexts
 waroomctl config current-context
 waroomctl config view
-waroomctl config delete-context prod
+waroomctl config delete-context org-b
 
 waroomctl get labels                  # uses the current context's service
-waroomctl get incidents --context prod
+waroomctl get incidents --context org-b
 ```
 
 The config file is `~/.config/waroomctl/config.yaml` (`$XDG_CONFIG_HOME/waroomctl/config.yaml`
 when set; override with `WAROOMCTL_CONFIG`):
 
 ```yaml
-current-context: local
+current-context: org-a
 contexts:
-  - name: local
-    base-url: http://localhost:3001
-    api-key-env: WAROOM_API_KEY_LOCAL
+  - name: org-a
+    api-key-env: ORG_A_WAROOM_API_KEY
     service: my-service
-  - name: prod
+  - name: org-b
     api-key-command: op read op://<vault>/<item>/api-key
 ```
 
@@ -108,9 +119,6 @@ Settings are resolved as flag > environment variable > current context > default
 | Base URL | `--base-url` | `WAROOM_BASE_URL` | `base-url` |
 | API key | `--api-key` | `WAROOM_API_KEY` | `api-key-env` / `api-key-command` |
 | Service | `-s/--service` | | `service` |
-
-Note that `WAROOM_API_KEY` / `WAROOM_BASE_URL` override the context, so unset them when you
-switch between tenants with contexts.
 
 ## Editing resources
 

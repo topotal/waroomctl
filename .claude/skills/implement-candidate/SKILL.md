@@ -36,30 +36,35 @@ gh issue view $issue --json number,title,state,labels,body,url
 
 The live check (step 6) runs the built CLI against a Waroom. Check it up front so a missing server is found before the implementation, not at the end.
 
-waroomctl reads `WAROOM_API_KEY` and `WAROOM_BASE_URL` (host only, e.g. `http://localhost:3001`; the client adds `/api/v0`). They usually come from the developer's environment (e.g. `.envrc` in the main checkout via direnv). `WAROOM_BASE_URL` falls back to `waroom.DefaultBaseURL` when unset, so **require it to be set explicitly**; do not run against the default by accident.
+The live check uses a waroomctl context (DEVELOPMENT.md "Checking against a running Waroom"): each context names a base URL and the environment variable or command that provides the API key. List them; the output shows only the variable name or command, never the key:
 
 ```sh
-test -n "${WAROOM_API_KEY:-}" && test -n "${WAROOM_BASE_URL:-}" && echo "endpoint: $WAROOM_BASE_URL" \
-  && GOWORK=off go run . get users --per-page 1 -o json > /dev/null && echo OK || echo NG
+GOWORK=off go run . config get-contexts
 ```
 
-A 404 on `get users` usually means `WAROOM_BASE_URL` includes `/api/v0`; tell the user to drop it, and override it with the host only for this session's commands (do not edit their `.envrc`).
+Pick the context (`CTX`): propose the current one and have the user confirm it. Its `BASE URL` must be set; an empty one falls back to `waroom.DefaultBaseURL`, so do not run against the default by accident. If `WAROOM_API_KEY` or `WAROOM_BASE_URL` is set in the environment, it overrides every context: tell the user and run every live-check command with `env -u WAROOM_API_KEY -u WAROOM_BASE_URL` so the context decides. Then check:
 
-If the variables are not in the environment, try `direnv exec "$(git rev-parse --path-format=absolute --git-common-dir)/.." <same command>`. If that does not help, ask the user to set them; never ask for or write the values yourself, and never print the API key.
+```sh
+GOWORK=off go run . get users --per-page 1 -o json --context "$CTX" > /dev/null && echo OK || echo NG
+```
 
-- `OK` → show the endpoint host and ask once, now:
-  - whether the live check may run against this endpoint,
+A 404 on `get users` usually means the context's base URL includes `/api/v0`; tell the user to fix it with `waroomctl config set-context "$CTX" --base-url <host>` (do not edit their config file yourself).
+
+If the context's API key variable is not in the environment, try `direnv exec "$(git rev-parse --path-format=absolute --git-common-dir)/.." <same command>`. If that does not help, ask the user to set it; never ask for or write the key yourself, and never print it.
+
+- `OK` → show the context name and its base URL and ask once, now:
+  - whether the live check may run against this context,
   - for a service-scoped resource (`-s/--service`), which service (`SERVICE`) to use (propose the context's service if it has one, but have the user confirm it), and
   - if `verb` changes state (`create`, `delete`, `edit`, ...), whether it may create / change / delete real objects there (test objects are named `waroomctl-test-<random>` and cleaned up).
   Ask here rather than in step 6 so a `/goal` run is not blocked midway. Then continue.
-- `NG` → show the message and ask the user to either start Waroom / fix the env vars and rerun the check, or continue without the live check. Do not start Waroom yourself.
+- `NG` → show the message and ask the user to either start Waroom / fix the context or its API key variable and rerun the check, or continue without the live check. Do not start Waroom yourself.
 
 ## 1. Print the goal condition
 
 Before implementing, print a `/goal` command tailored to this issue for the user to paste (a skill cannot set a goal itself). The goal covers steps 2–6, ending when the live check passes; docs and the PR (steps 7–9) come after the goal is met. Keep it verifiable from the transcript:
 
 ```
-/goal `waroomctl <verb> <resource>` from issue #<issue> is implemented: every method in the issue marker is called from internal/resource/ (or cmd/), unit tests for it exist in internal/resource/, `task ci` has been shown exiting 0 after the last code change, and `go run . <verb> <resource> ...` has been shown succeeding against $WAROOM_BASE_URL with table and `-o json` output after the last code change. Stop after 40 turns.
+/goal `waroomctl <verb> <resource>` from issue #<issue> is implemented: every method in the issue marker is called from internal/resource/ (or cmd/), unit tests for it exist in internal/resource/, `task ci` has been shown exiting 0 after the last code change, and `go run . <verb> <resource> ...` has been shown succeeding with `--context <CTX>` with table and `-o json` output after the last code change. Stop after 40 turns.
 ```
 
 Print it only when the connectivity check was `OK` and the user agreed to the live check (step 0). Otherwise print the same goal without the live-check clause and say the live check will be skipped.
@@ -106,7 +111,7 @@ Fix everything until `task ci` passes.
 
 Run only if the user agreed in step 0, and rerun the connectivity check first (it must be `OK`). Never print the API key.
 
-For a service-scoped resource, pass `-s "$SERVICE"` explicitly to every command, including cleanup. Never rely on the context's service: it applies silently and can change between the create and the later get / delete, so test objects could land in, or be looked up in, the wrong service.
+Pass `--context "$CTX"` explicitly to every command, including cleanup, so a `config use-context` elsewhere cannot switch the target midway. For a service-scoped resource, also pass `-s "$SERVICE"` explicitly to every command, including cleanup. Never rely on the context's service: it applies silently and can change between the create and the later get / delete, so test objects could land in, or be looked up in, the wrong service.
 
 - `get`: run the list (and single-item) form with the default table and `-o json`, and check the output looks right.
 - State-changing verbs (only if the user allowed it): create a `waroomctl-test-<random>` object, check it with `get`, change / delete it, and confirm the result. Clean up everything you created; if the resource has no delete in waroomctl, use the client method from a throwaway `go run` program in the scratchpad or tell the user exactly what to delete by hand.

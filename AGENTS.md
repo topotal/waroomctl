@@ -60,7 +60,7 @@ waroomctl is one of the repositories built around the Waroom public API (`/api/v
 
 | Repository | Role |
 | --- | --- |
-| [waroom-client-go](https://github.com/topotal/waroom-client-go) | Go SDK. `internal/ogen/` is generated with [ogen](https://ogen.dev/) from `api/openapi.yaml`, which a scheduled workflow syncs from the published spec (`https://static.waroom.com/openapi/v0.yaml`). The `waroom/` package wraps it. **Private.** |
+| [waroom-client-go](https://github.com/topotal/waroom-client-go) | Go SDK. `internal/ogen/` is generated with [ogen](https://ogen.dev/) from `api/openapi.yaml`, which a scheduled workflow syncs from the published spec (`https://static.waroom.com/openapi/v0.yaml`). The `waroom/` package wraps it. |
 | [terraform-provider-waroom](https://github.com/topotal/terraform-provider-waroom) | Terraform provider, also built on waroom-client-go. |
 | waroomctl (this repo) | CLI, built on waroom-client-go. |
 
@@ -95,7 +95,8 @@ mismatch with the spec, behavior you need to confirm before implementing):
 1. **Search existing issues first** in waroom-client-go and
    [waroom-backend](https://github.com/topotal/waroom-backend), including closed ones:
    `gh search issues --repo topotal/waroom-client-go --repo topotal/waroom-backend "<keywords>"`.
-   If one already covers it, link it instead of filing a duplicate.
+   If one already covers it, link it instead of filing a duplicate. waroom-backend is private; if
+   you cannot access it, search waroom-client-go only.
 2. **File new issues in waroom-client-go**, not in waroom-backend or
    [waroom](https://github.com/topotal/waroom), even when the cause looks like the backend.
    Include the command you ran, the request and response (`--debug`), expected vs actual
@@ -106,7 +107,7 @@ mismatch with the spec, behavior you need to confirm before implementing):
    repository.
 
 Bugs that are clearly in this repository's own code (flag handling, output formatting, config) are
-filed here as usual.
+filed here as usual, with the same rules: placeholders for tenant data, no API keys.
 
 ## Layout
 

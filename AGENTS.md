@@ -73,17 +73,12 @@ Implications for work here:
   (`../waroom-client-go`) and use a `go.work` with `use (. ../waroom-client-go)`. `go.work` and
   `go.work.sum` are gitignored; never commit them. `go.mod` must keep pointing at a released
   waroom-client-go version, which is why `task tidy` and `task release:snapshot` run with `GOWORK=off`.
-- **waroom-client-go is private.** Locally, `GOPRIVATE=github.com/topotal/*` (set in `Taskfile.yaml`)
-  makes Go fetch it directly with your git credentials. In CI, the ecosystem repositories share a
-  GitHub App (`WAROOM_ECOSYSTEM_APP_CLIENT_ID` / `WAROOM_ECOSYSTEM_APP_PRIVATE_KEY`):
-  - `.github/workflows/download-modules.yaml` mints an App token with `contents: read` on
-    waroom-client-go only, runs `go mod download` without executing any repository code, and uploads
-    the module cache as the `goproxy` artifact.
-  - `test.yaml` and the release job in `release.yaml` download that artifact and set `GOPROXY=file://...`, so the jobs
-    that build PR code never hold the App key. Keep this split when editing workflows: do not give
-    the App token to a job that runs repository code.
-  - Fork PRs cannot use the App secrets, so the test job is skipped for them.
-  - Once waroom-client-go becomes public, `download-modules.yaml` can be dropped.
+- **Only the tagpr job holds the App key.** The ecosystem GitHub App
+  (`WAROOM_ECOSYSTEM_APP_CLIENT_ID` / `WAROOM_ECOSYSTEM_APP_PRIVATE_KEY`) opens the release PR and
+  pushes the `v*` tag. Its key is a secret of the `release` environment, which only main can use,
+  and the tagpr job runs no repository code. Keep it that way when editing workflows: do not give
+  the App token to a job that runs repository code, and do not set `tagpr.command` /
+  `tagpr.postVersionCommand`.
 
 ### Reporting bugs and checking API behavior
 

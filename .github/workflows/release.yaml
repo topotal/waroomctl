@@ -4,9 +4,8 @@ name: Release
 # merged; GoReleaser then publishes the GitHub release.
 #
 # The tagpr job holds the App token (to open the release PR and push the tag)
-# but runs no repository code. The private waroom-client-go module is fetched
-# by download-modules.yaml, so the release job only holds GITHUB_TOKEN
-# (contents: write), not the App key.
+# but runs no repository code. The release job builds repository code, so it
+# only holds GITHUB_TOKEN (contents: write), not the App key.
 
 on:
   push:
@@ -23,6 +22,8 @@ concurrency:
 jobs:
   tagpr:
     runs-on: ubuntu-latest
+    # The App key lives in this environment's secrets, which only main can use.
+    environment: release
     outputs:
       tag: ${{ steps.tagpr.outputs.tag }}
     steps:
@@ -45,14 +46,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
-  download:
+  release:
     needs: tagpr
     if: needs.tagpr.outputs.tag != ''
-    uses: ./.github/workflows/download-modules.yaml
-    secrets: inherit
-
-  release:
-    needs: [tagpr, download]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -70,14 +66,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: goproxy
-          path: ${{ runner.temp }}/goproxy
-
-      - name: Serve modules only from the downloaded cache
-        run: echo "GOPROXY=file://${RUNNER_TEMP}/goproxy" >> "$GITHUB_ENV"
 
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

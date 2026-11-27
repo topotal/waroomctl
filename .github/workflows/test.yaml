@@ -1,7 +1,6 @@
 name: Test
 
-# The test job runs PR code with no secrets. The private waroom-client-go module
-# is fetched by download-modules.yaml and served to it via GOPROXY (file://).
+# The test job runs PR code with no secrets.
 
 on:
   push:
@@ -17,14 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  download:
-    # The App secrets are not available to PRs from forks.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    uses: ./.github/workflows/download-modules.yaml
-    secrets: inherit
-
   test:
-    needs: download
     runs-on: ubuntu-latest
     env:
       GOFLAGS: -mod=readonly
@@ -37,14 +29,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: goproxy
-          path: ${{ runner.temp }}/goproxy
-
-      - name: Serve modules only from the downloaded cache
-        run: echo "GOPROXY=file://${RUNNER_TEMP}/goproxy" >> "$GITHUB_ENV"
 
       # Compiling the dependencies (mostly the generated waroom-client-go) dominates
       # the first build step. The build cache is content-addressed, so a stale entry

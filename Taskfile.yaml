@@ -1,8 +1,6 @@
 version: '3'
 
 env:
-  # waroom-client-go is private; fetch it directly instead of via the public proxy.
-  GOPRIVATE: github.com/topotal/*
   # Use only this checkout's go.work. Worktrees under .claude/worktrees/ would otherwise pick up
   # the parent checkout's go.work and fail with "main module does not contain package".
   GOWORK:

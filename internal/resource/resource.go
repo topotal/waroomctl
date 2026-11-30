@@ -120,6 +120,7 @@ var registry = []Resource{
 	runbookRules,
 	services,
 	users,
+	webhookConfigurations,
 }
 
 // All returns every resource, sorted by name.

@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.1.0](https://github.com/topotal/waroomctl/compare/v0.0.2...v0.1.0) - 2026-11-30
+
+### Features
+- feat: publish a signed Homebrew cask to topotal/homebrew-tap by @Sho2010 in https://github.com/topotal/waroomctl/pull/82
+### Documentation
+- docs: add a getting started section to README by @Sho2010 in https://github.com/topotal/waroomctl/pull/129
+- docs: file API and client bugs in waroom-client-go first by @Sho2010 in https://github.com/topotal/waroomctl/pull/131
+- docs: update docs for the public repository by @Sho2010 in https://github.com/topotal/waroomctl/pull/133
+### Other Changes
+- ci: pin the GoReleaser version by @Sho2010 in https://github.com/topotal/waroomctl/pull/132
+- chore: add CODEOWNERS and gate release PRs on a VERSION file by @Sho2010 in https://github.com/topotal/waroomctl/pull/135
+- docs: add a security policy by @Sho2010 in https://github.com/topotal/waroomctl/pull/134
+- chore: drop the default code owner for now by @Sho2010 in https://github.com/topotal/waroomctl/pull/137
+- ci: drop download-modules now that waroom-client-go is public by @Sho2010 in https://github.com/topotal/waroomctl/pull/136
+- chore: require a releaser for everything under .github/ by @Sho2010 in https://github.com/topotal/waroomctl/pull/139
+- ci: run govulncheck on changes and weekly by @Sho2010 in https://github.com/topotal/waroomctl/pull/138
+- chore(deps):bump waroom-client-go from v0.0.6 to v0.1.0 by @Sho2010 in https://github.com/topotal/waroomctl/pull/140
+
 ## [v0.0.2](https://github.com/topotal/waroomctl/compare/v0.0.1...v0.0.2) - 2026-11-24
 
 ### Features

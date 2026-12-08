@@ -1,8 +1,39 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>topotal/renovate-config",
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":configMigration",
+    "abandonments:recommended",
     "github>aquaproj/aqua-renovate-config#2.15.0", // doc: https://zenn.dev/shunsuke_suzuki/books/aqua-handbook/viewer/renovate
     "github>suzuki-shunsuke/renovate-config#4.0.0",
-  ]
+  ],
+
+  "timezone": "Asia/Tokyo",
+  "platformAutomerge": true,
+
+  "minimumReleaseAge": "15 days",
+  "internalChecksFilter": "strict",
+  "ignoreTests": false,
+  "labels": ["dependencies"],
+
+  "packageRules": [
+    {
+      "description": "Do not automerge major updates",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "Update waroom-client-go manually",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/topotal/waroom-client-go"],
+      "enabled": false
+    },
+  ],
+
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "minimumReleaseAge": null,
+    "labels": ["security"]
+  },
 }

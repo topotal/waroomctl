@@ -55,7 +55,7 @@ archives:
 
 homebrew_casks:
   - name: waroomctl
-    description: kubectl-like CLI for the Waroom API
+    description: CLI for the Waroom API, modeled on kubectl
     homepage: https://github.com/topotal/waroomctl
     repository:
       owner: topotal

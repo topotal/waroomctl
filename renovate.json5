@@ -24,6 +24,13 @@
       "automerge": false
     },
     {
+      "description": "Automerge non-major updates of official GitHub actions",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["actions/**"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "automerge": true
+    },
+    {
       "description": "Update waroom-client-go manually",
       "matchManagers": ["gomod"],
       "matchPackageNames": ["github.com/topotal/waroom-client-go"],

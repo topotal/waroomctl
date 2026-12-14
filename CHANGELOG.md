@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.1.1](https://github.com/topotal/waroomctl/compare/v0.1.0...v0.1.1) - 2026-12-14
+
+### Features
+- feat(get): add get webhookconfigurations by @Sho2010 in https://github.com/topotal/waroomctl/pull/73
+### Other Changes
+- chore: inline the Renovate config by @Sho2010 in https://github.com/topotal/waroomctl/pull/143
+- chore: automerge non-major updates of official GitHub actions by @Sho2010 in https://github.com/topotal/waroomctl/pull/144
+- fix: bump Go to 1.27.5 and golang.org/x/net to v0.64.0 for govulncheck by @Sho2010 in https://github.com/topotal/waroomctl/pull/145
+
 ## [v0.1.0](https://github.com/topotal/waroomctl/compare/v0.0.2...v0.1.0) - 2026-11-30
 
 ### Features

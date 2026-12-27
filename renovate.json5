@@ -5,7 +5,7 @@
     "helpers:pinGitHubActionDigestsToSemver",
     ":configMigration",
     "abandonments:recommended",
-    "github>aquaproj/aqua-renovate-config#2.15.0", // doc: https://zenn.dev/shunsuke_suzuki/books/aqua-handbook/viewer/renovate
+    "github>aquaproj/aqua-renovate-config#2.16.0", // doc: https://zenn.dev/shunsuke_suzuki/books/aqua-handbook/viewer/renovate
     "github>suzuki-shunsuke/renovate-config#4.0.0",
   ],
 

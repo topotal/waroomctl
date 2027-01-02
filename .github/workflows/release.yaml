@@ -3,19 +3,17 @@ name: Release
 # tagpr keeps a release PR open for unreleased changes and tags main when it is
 # merged; GoReleaser then publishes the GitHub release.
 #
-# The tagpr job holds the App token (to open the release PR and push the tag)
-# but runs no repository code.
+# The tagpr and tap jobs authenticate as the ecosystem App. The App trusts this
+# workflow's OIDC token (workload federation), so there is no private key. Any
+# code in a job with "id-token: write" could request an App token, so these two
+# jobs run no repository code.
 #
-# The release job builds repository code, signs and notarizes the darwin
-# binaries, and updates the cask in topotal/homebrew-tap. It runs in the
-# "release" environment, which only main can use and which holds the signing
-# secrets.
+# The release job builds repository code, and signs and notarizes the darwin
+# binaries. It runs in the "release" environment, which only main can use and
+# which holds the signing secrets. It has no access to the App.
 #
-# Exception to "no App credentials in jobs that run repository code": the
-# release job mints an App token scoped to homebrew-tap (contents: write) so
-# GoReleaser can push the cask. If more CLIs share the tap, move the push to a
-# separate job that builds nothing (homebrew_casks.skip_upload) so a release
-# job cannot touch other casks.
+# The tap job pushes the cask that the release job generated to
+# topotal/homebrew-tap.
 
 on:
   push:
@@ -32,8 +30,11 @@ concurrency:
 jobs:
   tagpr:
     runs-on: ubuntu-latest
-    # The App key lives in this environment's secrets, which only main can use.
+    # Only main can use this environment, and the App trusts only jobs in it.
     environment: release
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       tag: ${{ steps.tagpr.outputs.tag }}
     steps:
@@ -42,7 +43,6 @@ jobs:
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.WAROOM_ECOSYSTEM_APP_CLIENT_ID }}
-          private-key: ${{ secrets.WAROOM_ECOSYSTEM_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
           permission-issues: read
@@ -78,25 +78,61 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - id: tap-token
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.WAROOM_ECOSYSTEM_APP_CLIENT_ID }}
-          private-key: ${{ secrets.WAROOM_ECOSYSTEM_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: homebrew-tap
-          permission-contents: write
-
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.7
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_GITHUB_TOKEN: ${{ steps.tap-token.outputs.token }}
           # Environment secrets of "release".
           MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
           MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
           MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
           MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cask
+          path: dist/homebrew/Casks/waroomctl.rb
+          if-no-files-found: error
+          retention-days: 7
+
+  tap:
+    needs: [tagpr, release]
+    # Pre-release tags (e.g. v1.0.0-rc.1) do not update the tap.
+    if: ${{ !contains(needs.tagpr.outputs.tag, '-') }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: cask
+
+      - id: tap-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.WAROOM_ECOSYSTEM_APP_CLIENT_ID }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+
+      - name: Push the cask
+        env:
+          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
+          TAG: ${{ needs.tagpr.outputs.tag }}
+          CASK: repos/topotal/homebrew-tap/contents/Casks/waroomctl.rb
+        run: |
+          current=$(gh api "$CASK?ref=main" --jq .sha)
+          if [ "$current" = "$(git hash-object waroomctl.rb)" ]; then
+            echo "The tap already has this cask."
+            exit 0
+          fi
+          base64 -w0 waroomctl.rb > content
+          gh api -X PUT "$CASK" --silent \
+            -f message="Brew cask update for waroomctl version $TAG" \
+            -f branch=main \
+            -f sha="$current" \
+            -F content=@content

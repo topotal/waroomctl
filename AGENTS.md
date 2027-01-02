@@ -73,13 +73,12 @@ Implications for work here:
   (`../waroom-client-go`) and use a `go.work` with `use (. ../waroom-client-go)`. `go.work` and
   `go.work.sum` are gitignored; never commit them. `go.mod` must keep pointing at a released
   waroom-client-go version, which is why `task tidy` and `task release:snapshot` run with `GOWORK=off`.
-- **Only release jobs on main hold the App key.** The ecosystem GitHub App
-  (`WAROOM_ECOSYSTEM_APP_CLIENT_ID` / `WAROOM_ECOSYSTEM_APP_PRIVATE_KEY`) opens the release PR and
-  pushes the `v*` tag. Its key is a secret of the `release` environment, which only main can use,
-  and the tagpr job runs no repository code. Keep it that way when editing workflows: do not give
-  the App token to a job that runs repository code, and do not set `tagpr.command` /
-  `tagpr.postVersionCommand`. The one exception is the release job's token for the Homebrew tap
-  (see [Release](#release)).
+- **Only the tagpr and tap jobs on main can use the App.** The ecosystem GitHub App
+  (`WAROOM_ECOSYSTEM_APP_CLIENT_ID`) opens the release PR, pushes the `v*` tag and updates the
+  Homebrew tap. It has no private key here: it trusts the OIDC token of `release.yaml` on main in
+  the `release` environment, so any code in a job with `id-token: write` can act as the App. Keep
+  it that way when editing workflows: do not give `id-token: write` or the App token to a job that
+  runs repository code, and do not set `tagpr.command` / `tagpr.postVersionCommand`.
 
 ### Reporting bugs and checking API behavior
 
@@ -243,13 +242,13 @@ release pull request open that bumps the version and adds the `CHANGELOG.md` ent
 the merged pull requests, grouped by the labels in `.github/release.yml`). Merging it tags `main`,
 and GoReleaser publishes the GitHub release (`.goreleaser.yaml`: linux/darwin/windows × amd64/arm64).
 Do not push tags or edit `CHANGELOG.md` by hand; label pull requests (`enhancement`, `bug`, ...) so
-they land in the right section. The tagpr job holds the App token, so never set `tagpr.command` /
+they land in the right section. The tagpr job can use the App, so never set `tagpr.command` /
 `tagpr.postVersionCommand` in `.tagpr`.
 
 The release job also runs in the `release` environment, which only main can use and which holds
-the macOS signing secrets. It updates `Casks/waroomctl.rb` in
+the macOS signing secrets. The tap job then updates `Casks/waroomctl.rb` in
 [topotal/homebrew-tap](https://github.com/topotal/homebrew-tap), the org-wide tap
-(`brew install topotal/tap/waroomctl`). Pre-release tags skip the tap (`skip_upload: auto`).
+(`brew install topotal/tap/waroomctl`). Pre-release tags skip the tap job.
 
 - **Completions**: `scripts/completions.sh` runs as a GoReleaser before hook, writes
   `completions/waroomctl.{bash,zsh,fish}` (gitignored), and the archives and cask include them.
@@ -257,11 +256,8 @@ the macOS signing secrets. It updates `Casks/waroomctl.rb` in
 - **Signing**: GoReleaser `notarize` signs the darwin binaries with a Developer ID and notarizes
   them, so Gatekeeper allows them. It is skipped when `MACOS_SIGN_P12` is not set (e.g.
   `task release:snapshot`).
-- **Tap token**: the release job mints an ecosystem App token scoped to `homebrew-tap`
-  (`contents: write`) and passes it as `HOMEBREW_TAP_GITHUB_TOKEN`. This is an exception to the
-  "no App credentials in jobs that run repository code" rule, accepted because waroomctl is the
-  only CLI in the tap and the job only runs for tags on main. If other CLIs join the tap, move the
-  push to a separate job that builds nothing (`homebrew_casks.skip_upload`).
+- **Tap**: GoReleaser only generates the cask (`skip_upload: true`). The tap job, which builds
+  nothing, pushes it with an App token scoped to `homebrew-tap` (`contents: write`).
 
 ## Conventions
 

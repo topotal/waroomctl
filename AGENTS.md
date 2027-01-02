@@ -75,10 +75,10 @@ Implications for work here:
   waroom-client-go version, which is why `task tidy` and `task release:snapshot` run with `GOWORK=off`.
 - **Only the tagpr and tap jobs on main can use the App.** The ecosystem GitHub App
   (`WAROOM_ECOSYSTEM_APP_CLIENT_ID`) opens the release PR, pushes the `v*` tag and updates the
-  Homebrew tap. It has no private key here: it trusts the OIDC token of `release.yaml` on main in
-  the `release` environment, so any code in a job with `id-token: write` can act as the App. Keep
-  it that way when editing workflows: do not give `id-token: write` or the App token to a job that
-  runs repository code, and do not set `tagpr.command` / `tagpr.postVersionCommand`.
+  Homebrew tap. It has no private key here: it trusts the OIDC token of `release.yaml` on main,
+  so any code in a job with `id-token: write` can act as the App. Keep it that way when editing
+  workflows: do not give `id-token: write` or the App token to a job that runs repository code,
+  and do not set `tagpr.command` / `tagpr.postVersionCommand`.
 
 ### Reporting bugs and checking API behavior
 

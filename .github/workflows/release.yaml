@@ -30,7 +30,7 @@ concurrency:
 jobs:
   tagpr:
     runs-on: ubuntu-latest
-    # Only main can use this environment, and the App trusts only jobs in it.
+    # Only main can use this environment.
     environment: release
     permissions:
       contents: read

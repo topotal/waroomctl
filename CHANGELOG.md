@@ -1,5 +1,22 @@
 # Changelog
 
+## [v0.1.1](https://github.com/topotal/waroomctl/compare/v0.1.0...v0.1.1) - 2027-01-02
+
+### Features
+- feat(get): add get webhookconfigurations by @Sho2010 in https://github.com/topotal/waroomctl/pull/73
+### Other Changes
+- chore: inline the Renovate config by @Sho2010 in https://github.com/topotal/waroomctl/pull/143
+- chore: automerge non-major updates of official GitHub actions by @Sho2010 in https://github.com/topotal/waroomctl/pull/144
+- fix: bump Go to 1.27.5 and golang.org/x/net to v0.64.0 for govulncheck by @Sho2010 in https://github.com/topotal/waroomctl/pull/145
+- fix: capitalize the Homebrew cask description by @Sho2010 in https://github.com/topotal/waroomctl/pull/141
+- ci: authenticate as the release App without a private key by @rrreeeyyy in https://github.com/topotal/waroomctl/pull/151
+### Dependency Updates
+- chore(deps): update dependency goreleaser/goreleaser to v2.20.7 by @renovate[bot] in https://github.com/topotal/waroomctl/pull/146
+- chore(deps): update songmu/tagpr action to v1.22.1 by @renovate[bot] in https://github.com/topotal/waroomctl/pull/147
+- chore(deps): update dependency aquaproj/aqua-renovate-config to v2.16.0 by @renovate[bot] in https://github.com/topotal/waroomctl/pull/149
+- chore(deps): update actions/create-github-app-token action to v3.5.0 by @renovate[bot] in https://github.com/topotal/waroomctl/pull/148
+- fix(deps): update module github.com/spf13/pflag to v1.1.0 by @renovate[bot] in https://github.com/topotal/waroomctl/pull/150
+
 ## [v0.1.0](https://github.com/topotal/waroomctl/compare/v0.0.2...v0.1.0) - 2026-11-30
 
 ### Features

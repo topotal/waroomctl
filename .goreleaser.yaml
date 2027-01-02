@@ -61,11 +61,9 @@ homebrew_casks:
       owner: topotal
       name: homebrew-tap
       branch: main
-      # A token scoped to homebrew-tap, minted from the waroom ecosystem App in release.yaml.
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     directory: Casks
-    # Do not update the tap for pre-release tags (e.g. v1.0.0-rc.1).
-    skip_upload: auto
+    # The tap job in release.yaml pushes the cask, so that this build has no access to the tap.
+    skip_upload: true
     completions:
       bash: completions/waroomctl.bash
       zsh: completions/waroomctl.zsh

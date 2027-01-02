@@ -15,6 +15,7 @@
 /.goreleaser.yaml               @topotal/waroom-ecosystem-releasers
 
 # Everything under .github/: workflows, local actions, and this file. Any workflow
-# on main can declare `environment: release` and read its secrets (the App key and
-# the signing keys), so every workflow change needs a releaser, not just release.yaml.
+# on main can declare `environment: release` and read its secrets (the signing keys),
+# and release.yaml can authenticate as the ecosystem App, so every workflow change
+# needs a releaser.
 /.github/                       @topotal/waroom-ecosystem-releasers
